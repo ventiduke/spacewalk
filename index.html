@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Spacewalk sandbox</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #e8edf2; font: 14px/1.45 system-ui, sans-serif; }
+  canvas { display: block; touch-action: none; }
+  [hidden] { display: none !important; }
+  #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000c; }
+  #aim { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; }
+  #aim i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #fff; }
+  #aim b { position: absolute; top: 20px; width: 9px; height: 24px; border: 2.5px solid #fff5; box-sizing: border-box; }
+  #left { left: 6px; border-right: 0 !important; border-radius: 9px 0 0 9px; }
+  #right { right: 6px; border-left: 0 !important; border-radius: 0 9px 9px 0; }
+  #aim b.clean { border-color: #6fe08a; } #aim b.swing { border-color: #ffc53d; } #aim b.tear { border-color: #ff5a4a; }
+  #aim b.held { background: currentColor; border-color: #6fe08a; color: #6fe08a; } #aim b.strain { border-color: #ff5a4a; color: #ff5a4a; }
+  #aim b.stun { border-color: #ff5a4a; opacity: .5; transform: rotate(35deg); }
+  #kick { position: absolute; left: 50%; top: calc(50% + 46px); width: 120px; margin-left: -60px; text-align: center; font-size: 13px; }
+  #kick div { height: 5px; background: #fff3; border-radius: 3px; overflow: hidden; margin-bottom: 3px; }
+  #kick div i { display: block; height: 100%; width: 0; background: #ffc53d; } #kick.none div i { background: #ff5a4a; }
+  #numbers, #lines:not(:empty) { background: #060b12a6; border-radius: 8px; padding: 7px 11px; }
+  #numbers { position: absolute; left: 18px; bottom: 16px; display: grid; grid-template-columns: auto auto; gap: 1px 12px; font-variant-numeric: tabular-nums; }
+  #numbers span:nth-child(odd) { opacity: .65; }
+  #lines { position: absolute; right: 18px; bottom: 16px; text-align: right; font-variant-numeric: tabular-nums; }
+  #note { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .35s; text-align: center; }
+  #flash { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 180px 40px #ff3b2a; }
+  #start { position: fixed; inset: 0; display: grid; place-items: center; background: #0006; cursor: pointer; }
+  #start > div { background: #0b1118e6; border: 1px solid #ffffff22; border-radius: 12px; padding: 22px 28px; max-width: 620px; }
+  #start h1 { font-size: 22px; margin: 0 0 2px; } #start p { margin: 6px 0 12px; opacity: .85; }
+  #start table { border-spacing: 0; width: 100%; } #start td { padding: 3px 0; vertical-align: top; } #start td:first-child { width: 190px; color: #ffc53d; padding-right: 14px; }
+  #start button { margin-top: 14px; font: 600 15px system-ui, sans-serif; padding: 9px 22px; border-radius: 8px; border: 0; background: #ffc53d; color: #1a1300; cursor: pointer; }
+  .lil-gui.root { z-index: 5; max-height: 100vh; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="flash"></div>
+  <div id="aim"><b id="left"></b><i></i><b id="right"></b></div>
+  <div id="kick" hidden><div><i></i></div><span></span></div>
+  <div id="numbers"></div>
+  <div id="lines"></div>
+  <div id="note"></div>
+</div>
+<div id="start" hidden>
+  <div>
+    <h1>Spacewalk sandbox</h1>
+    <p>Everything you push pushes you back.</p>
+    <table>
+      <tr><td>Mouse</td><td>Look around</td></tr>
+      <tr><td>Left / right button</td><td>Hold to grip with that hand</td></tr>
+      <tr><td>W A S D</td><td>While gripping: move yourself around your hands. Otherwise: turn, weakly</td></tr>
+      <tr><td>Q / E</td><td>Roll</td></tr>
+      <tr><td>Space</td><td>Hold to charge, let go to kick off towards where you look</td></tr>
+      <tr><td>T, then mouse wheel</td><td>Throw or drop the tether, then reel it in (up) or out (down)</td></tr>
+      <tr><td>F</td><td>Clip to or off a yellow rail</td></tr>
+      <tr><td>L / V / B / H</td><td>Lamp / view from behind / debug view / hide text</td></tr>
+      <tr><td>R</td><td>Start again</td></tr>
+      <tr><td>Esc</td><td>Pause, and use the sliders</td></tr>
+    </table>
+    <button>Play</button>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
