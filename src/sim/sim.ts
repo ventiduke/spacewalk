@@ -38,7 +38,7 @@ export class Sim {
     const h = STEP / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) {
       this.keepStation(h);
-      this.astronauts.forEach((a, i) => push(a, input[i], h, this.events));
+      this.astronauts.forEach((a, i) => push(a, input[i], this.space, h, this.events));
       const lines = this.lines;
       for (const line of lines) solveLine(line, this.space, h, s === 0);
       const speeds = this.astronauts.map((a) => ({ ...a.thing.body.linvel() }));

@@ -1,5 +1,5 @@
 // Switches in the address, used for testing:
-//   ?cam=hero|top|side|third   a fixed camera, for screenshots that can be compared
+//   ?cam=hero|top|side   a fixed camera, for screenshots that can be compared
 //   ?hud=0               hide the interface
 //   ?seed=7              the same yard every time
 //   ?auto                a random player plays

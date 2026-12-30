@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { createRng } from "../rng";
 
-export const SUN = new THREE.Vector3(0.62, 0.5, 0.42).normalize();
+export const SUN = new THREE.Vector3(0.8, 0.46, 0.34).normalize();
 /** Where the middle of the Earth is, and how much of the view it fills (0.94 is about 400 km up). */
 const EARTH = new THREE.Vector3(0.18, -1, -0.27).normalize();
 const EARTH_SIZE = 0.94;

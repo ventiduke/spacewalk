@@ -109,6 +109,17 @@ function updateWraps(line: Line, space: Space) {
 
 // --- pulling ---
 
+/** Where the line is `far` metres of rope away from its far end, and which way it runs from there. */
+export function pointOnLine(points: Vec[], far: number): Vec {
+  let left = far;
+  for (let i = points.length - 1; i > 0; i--) {
+    const l = dist(points[i], points[i - 1]);
+    if (left <= l) return mad(points[i], norm(sub(points[i - 1], points[i])), left);
+    left -= l;
+  }
+  return points[0];
+}
+
 export function solveLine(line: Line, space: Space, h: number, firstOfTick: boolean) {
   if (line.rail) {
     const c = closestOnRail(line.rail, toLocal(line.b.thing, toWorld(line.a.thing, line.a.local)), line.along);

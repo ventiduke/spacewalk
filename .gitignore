@@ -4,3 +4,5 @@ shots
 game.zip
 # Mixamo allows its characters and clips inside a game, not as files for others to download.
 art/mixamo
+# Reference pictures stay on this computer. Remove this line to share them.
+art/reference

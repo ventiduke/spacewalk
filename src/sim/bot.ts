@@ -13,7 +13,7 @@ export function monkey(random: () => number): () => Input {
       input = {
         lookX: (random() - 0.5) * 0.08, lookY: (random() - 0.5) * 0.05,
         moveX: flip(0.4) ? random() * 2 - 1 : 0, moveZ: flip(0.6) ? (flip(0.7) ? 1 : -1) : 0, roll: flip(0.15) ? random() * 2 - 1 : 0,
-        grip: [flip(0.5), flip(0.5)], kick: flip(0.3), tether: flip(0.15), strap: flip(0.1), reel: flip(0.3) ? (random() - 0.3) * 0.2 : 0,
+        grip: [flip(0.5), flip(0.5)], kick: flip(0.3), tether: flip(0.15), strap: flip(0.1), gun: flip(0.08), reel: flip(0.3) ? (random() - 0.3) * 0.2 : 0,
       };
     }
     return input;

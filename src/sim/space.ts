@@ -7,14 +7,15 @@ export const initPhysics = () => RAPIER.init();
 
 /** A simple shape. The simulation collides with it and the drawing code draws it. */
 export interface Part {
-  shape: "box" | "cylinder" | "capsule" | "sphere";
-  size: Vec; // box: full size. Others: x = radius, y = full length (capsules without their round ends)
+  shape: "box" | "cylinder" | "capsule" | "sphere" | "frustum" | "torus";
+  size: Vec; // box: full size. Others: x = radius, y = full length (capsules without their round ends),
+  // z = the frustum's radius at its +Y end. A torus lies around Y, with y = the radius of its tube, and is only drawn
   pos: Vec;
   rot: Quat;
   look: string; // the material the drawing code should use
   handhold?: boolean; // rails and rungs: hands find these more easily
-  smooth?: boolean; // nothing to hold on to
   ghost?: boolean; // drawn, but nothing collides with it
+  unseen?: boolean; // solid, but not drawn: something finer is drawn in its place
 }
 export const part = (shape: Part["shape"], size: Vec, pos: Vec, look: string, extra: Partial<Part> = {}): Part =>
   ({ shape, size, pos, rot: quat(), look, ...extra });
@@ -39,6 +40,7 @@ export interface Thing {
 export interface ThingSpec {
   name: string; kind?: Thing["kind"]; mass: number; parts: Part[]; pos?: Vec; rot?: Quat; vel?: Vec; spin?: Vec;
   rails?: Rail[]; owner?: number; keepStation?: boolean; bounce?: number; groups?: number;
+  inertia?: Vec; // for one solid part only: how hard it is to turn, about the thing's own middle
 }
 
 /** Lets an astronaut ignore the station, or loose things, for a moment. */
@@ -46,6 +48,7 @@ export const KIND_BIT = { station: 0x4000, loose: 0x2000, astronaut: 0, limb: 0 
 
 const volume = (p: Part) => p.shape === "box" ? p.size.x * p.size.y * p.size.z
   : p.shape === "sphere" ? 4.19 * p.size.x ** 3
+  : p.shape === "frustum" ? (Math.PI / 3) * p.size.y * (p.size.x ** 2 + p.size.x * p.size.z + p.size.z ** 2)
   : Math.PI * p.size.x ** 2 * (p.size.y + (p.shape === "capsule" ? 1.33 * p.size.x : 0));
 
 export class Space {
@@ -73,9 +76,11 @@ export class Space {
       const shape = p.shape === "box" ? RAPIER.ColliderDesc.cuboid(x / 2, y / 2, z / 2)
         : p.shape === "sphere" ? RAPIER.ColliderDesc.ball(x)
         : p.shape === "capsule" ? RAPIER.ColliderDesc.capsule(y / 2, x)
+        : p.shape === "frustum" ? RAPIER.ColliderDesc.convexHull(Float32Array.from({ length: 96 }, (_, i) => { const k = Math.floor(i / 3), a = (k % 16) / 8 * Math.PI, r = k < 16 ? x : z; return [Math.cos(a) * r, k < 16 ? -y / 2 : y / 2, Math.sin(a) * r][i % 3]; }))!
         : RAPIER.ColliderDesc.cylinder(y / 2, x);
       shape.setTranslation(p.pos.x, p.pos.y, p.pos.z).setRotation(p.rot).setMass(spec.mass * volume(p) / total)
         .setFriction(spec.kind === "astronaut" ? 0.15 : 0.5).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min).setRestitution(spec.bounce ?? 0.25);
+      if (spec.inertia) shape.setMassProperties(spec.mass, mul(p.pos, -1), spec.inertia, quat());
       shape.setCollisionGroups(spec.groups ?? ((KIND_BIT[thing.kind] << 16) | 0xffff));
       this.owners.set(this.world.createCollider(shape, body).handle, { thing, part: p });
     }

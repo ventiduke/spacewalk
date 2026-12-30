@@ -17,6 +17,7 @@
   #right { right: 6px; border-left: 0 !important; border-radius: 0 9px 9px 0; }
   #aim b.clean { border-color: #6fe08a; } #aim b.swing { border-color: #ffc53d; } #aim b.tear { border-color: #ff5a4a; }
   #aim b.held { background: currentColor; border-color: #6fe08a; color: #6fe08a; } #aim b.strain { border-color: #ff5a4a; color: #ff5a4a; }
+  #aim b.gun { border-color: #ff8a2b; background: #ff8a2b; }
   #aim b.stun { border-color: #ff5a4a; opacity: .5; transform: rotate(35deg); }
   #kick { position: absolute; left: 50%; top: calc(50% + 46px); width: 120px; margin-left: -60px; text-align: center; font-size: 13px; }
   #kick div { height: 5px; background: #fff3; border-radius: 3px; overflow: hidden; margin-bottom: 3px; }
@@ -31,6 +32,7 @@
   #start > div { background: #0b1118e6; border: 1px solid #ffffff22; border-radius: 12px; padding: 22px 28px; max-width: 620px; }
   #start h1 { font-size: 22px; margin: 0 0 2px; } #start p { margin: 6px 0 12px; opacity: .85; }
   #start table { border-spacing: 0; width: 100%; } #start td { padding: 3px 0; vertical-align: top; } #start td:first-child { width: 190px; color: #ffc53d; padding-right: 14px; }
+  #start button:disabled { background: #6b7280 !important; color: #e5e7eb !important; cursor: wait !important; }
   #start button { margin-top: 14px; font: 600 15px system-ui, sans-serif; padding: 9px 22px; border-radius: 8px; border: 0; background: #ffc53d; color: #1a1300; cursor: pointer; }
   .lil-gui.root { z-index: 5; max-height: 100vh; }
 </style>
@@ -44,23 +46,24 @@
   <div id="lines"></div>
   <div id="note"></div>
 </div>
-<div id="start" hidden>
+<div id="start">
   <div>
     <h1>Spacewalk sandbox</h1>
     <p>Everything you push pushes you back.</p>
     <table>
-      <tr><td>Mouse</td><td>Look around</td></tr>
-      <tr><td>Left / right button</td><td>Hold to grip with that hand</td></tr>
-      <tr><td>W A S D</td><td>While gripping: move yourself around your hands. Otherwise: turn, weakly</td></tr>
-      <tr><td>Q / E</td><td>Roll</td></tr>
-      <tr><td>Space</td><td>Hold to charge, let go to kick off towards where you look</td></tr>
-      <tr><td>T, then mouse wheel</td><td>Throw or drop the tether, then reel it in (up) or out (down)</td></tr>
-      <tr><td>F</td><td>Clip to or off a yellow rail</td></tr>
-      <tr><td>L / V / B / H</td><td>Lamp / view from behind / debug view / hide text</td></tr>
-      <tr><td>R</td><td>Start again</td></tr>
-      <tr><td>Esc</td><td>Pause, and use the sliders</td></tr>
+      <tr><td>Left / right button</td><td>Hold to grab with that hand. It draws you in</td></tr>
+      <tr><td>W A S D</td><td>While holding on: pull yourself that way. Keep it pressed and swap hands to climb. In open space: a weak turn</td></tr>
+      <tr><td>W while letting go</td><td>Throw what you carry</td></tr>
+      <tr><td>Space</td><td>Hold to hook your feet on and line up, let go to jump. No feet on anything, no jump</td></tr>
+      <tr><td>G, right button</td><td>Grapple gun: take out or put away, fire, let go</td></tr>
+      <tr><td>Wheel, or X</td><td>Wheel up or X reels the line in, wheel down lets it out</td></tr>
+      <tr><td>On your line</td><td>Look along it and grab with alternate hands to pull. Heavy things: you go. Light things: they come</td></tr>
+      <tr><td>T / F</td><td>Clip the line on by hand, or drop it / clip to a yellow rail</td></tr>
+      <tr><td>Mouse, Q / E</td><td>Look, roll</td></tr>
+      <tr><td>V / B / L / H</td><td>Helmet view / debug view / lamp / hide text</td></tr>
+      <tr><td>R / Esc</td><td>Start again / pause and use the sliders</td></tr>
     </table>
-    <button>Play</button>
+    <button disabled>Loading…</button>
   </div>
 </div>
 <script type="module" src="/src/main.ts"></script>

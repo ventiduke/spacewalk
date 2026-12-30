@@ -54,6 +54,16 @@ export function between(a: Vec, b: Vec): Quat {
   return qnorm(quat(c.x, c.y, c.z, 1 + d));
 }
 
+/** The rotation whose X, Y and Z axes are these three. */
+export function fromBasis(x: Vec, y: Vec, z: Vec): Quat {
+  const t = x.x + y.y + z.z;
+  if (t > 0) { const s = Math.sqrt(t + 1) * 2; return qnorm(quat((y.z - z.y) / s, (z.x - x.z) / s, (x.y - y.x) / s, s / 4)); }
+  if (x.x > y.y && x.x > z.z) { const s = Math.sqrt(1 + x.x - y.y - z.z) * 2; return qnorm(quat(s / 4, (y.x + x.y) / s, (z.x + x.z) / s, (y.z - z.y) / s)); }
+  if (y.y > z.z) { const s = Math.sqrt(1 + y.y - x.x - z.z) * 2; return qnorm(quat((y.x + x.y) / s, s / 4, (z.y + y.z) / s, (z.x - x.z) / s)); }
+  const s = Math.sqrt(1 + z.z - x.x - y.y) * 2;
+  return qnorm(quat((z.x + x.z) / s, (z.y + y.z) / s, s / 4, (x.y - y.x) / s));
+}
+
 /** Solves M x = b, where M is given as a function that multiplies a vector. */
 export function solve3(m: (a: Vec) => Vec, b: Vec): Vec {
   const c0 = m(v3(1, 0, 0)), c1 = m(v3(0, 1, 0)), c2 = m(v3(0, 0, 1));

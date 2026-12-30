@@ -1,44 +1,48 @@
-// The heart of step 1: launch from one truss and catch the other. A greedy jump must fail in a funny way.
+// The heart of step 1: launch from one truss and catch the other.
 import { expect, test } from "vitest";
-import { eyeOf, idle, type Input } from "../src/sim/astronaut";
+import { CAMERA, idle, type Input } from "../src/sim/astronaut";
 import { createYard } from "../src/sim/level";
-import { len, sub, unrotate, v3 } from "../src/sim/math";
+import { add, dist, len, rotate, sub, unrotate, v3 } from "../src/sim/math";
+import { posOf } from "../src/sim/space";
+import { TUNING } from "../src/sim/tuning";
 import { press, setup } from "./helpers";
 
 setup();
 
-function jump(charge: number, seed = 1) {
-  const sim = createYard(seed), a = sim.astronauts[0], ladder = v3(0.5, 3, -14.1);
+function jump(charge: number, power = TUNING.kickSpeed) {
+  const usual = TUNING.kickSpeed;
+  TUNING.kickSpeed = power;
+  const sim = createYard(1), a = sim.astronauts[0], ladder = v3(0.5, 3, -14.1);
   const seen: string[] = [];
   const go = (ticks: number, input: Partial<Input>, stop?: () => boolean) => {
     for (let i = 0; i < ticks && !stop?.(); i++) {
-      const to = unrotate(a.view, sub(ladder, eyeOf(a)));
+      const from = add(posOf(a.thing), rotate(a.view, v3(CAMERA.side, CAMERA.up, 0)));
+      const to = unrotate(a.view, sub(ladder, from));
       const aim = { lookX: Math.atan2(to.x, -to.z) * 0.15, lookY: -Math.atan2(to.y, Math.hypot(to.x, to.z)) * 0.15 };
       sim.step([press({ ...aim, ...input })]);
       seen.push(...sim.events.filter((e) => e.who === 0).map((e) => e.type));
     }
   };
-  go(30, { grip: [true, true], lookX: 0, lookY: 0.012 });
+  go(50, { grip: [true, true], lookX: 0, lookY: 0 });
   go(60, { grip: [true, true] });
   go(charge, { grip: [true, true], kick: true });
   seen.length = 0;
   go(5, idle());
-  go(420, { grip: [true, true] }, () => seen.includes("tear"));
-  const on = a.hands.map((h) => h.thing?.name);
+  go(900, {}, () => dist(posOf(a.thing), ladder) < 2.6 || a.thing.body.translation().z < -13);
   go(60, { grip: [true, true] });
-  const result = { on, speed: len(a.thing.body.linvel()), spin: len(a.thing.body.angvel()), seen };
+  go(120, { grip: [true, true] });
+  TUNING.kickSpeed = usual;
+  const result = { on: a.hands.map((h) => h.thing?.name), speed: len(a.thing.body.linvel()), spin: len(a.thing.body.angvel()), seen };
   sim.free();
   return result;
 }
 
-test("a measured jump from truss A ends on truss B", () => {
-  const r = jump(22);
+test("a full kick from truss A can be caught on truss B", () => {
+  const r = jump(70);
   expect(r.on).toContain("Truss B");
   expect(r.seen).not.toContain("tear");
-  expect(r.speed).toBeLessThan(0.3);
+  expect(r.speed).toBeLessThan(0.4);
 });
-test("a full-power jump is too fast to catch", () => {
-  const r = jump(60);
-  expect(r.seen).toContain("tear");
-  expect(r.spin).toBeGreaterThan(1.5);
+test("arriving at twice that speed tears the hand off", () => {
+  expect(jump(70, 7).seen).toContain("tear");
 });

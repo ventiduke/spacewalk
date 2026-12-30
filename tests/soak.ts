@@ -22,7 +22,7 @@ export const soak = (seed: number) => test(`three minutes of random input, seed 
       if (lonely[i] > 240) {
         lonely[i] = 0;
         a.tether = a.strap = null;
-        a.hands.forEach((h) => { h.state = "free"; h.thing = null; });
+        a.hands.forEach((h) => { h.state = "free"; h.thing = null; h.goal = null; h.rope = null; });
         a.thing.body.setTranslation({ x: random() * 12 - 6, y: 0.2, z: random() < 0.5 ? 2 : -2 }, true);
         a.thing.body.setLinvel({ x: random() - 0.5, y: 0, z: 0 }, true);
         a.thing.body.setAngvel({ x: 0, y: 0, z: 0 }, true);

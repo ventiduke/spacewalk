@@ -2,7 +2,7 @@
 import GUI from "lil-gui";
 import { DEFAULTS, TUNING, type Tuning } from "./sim/tuning";
 
-const KEY = "spacewalk-tuning";
+const KEY = "spacewalk-tuning-2"; // the first numbers no longer fit how hands and legs work
 const save = () => {
   const changed = Object.fromEntries(Object.entries(TUNING).filter(([k, v]) => v !== DEFAULTS[k as keyof Tuning]));
   try { localStorage.setItem(KEY, JSON.stringify(changed)); } catch { /* private window */ }
@@ -21,13 +21,15 @@ export function createPanel(view: { shake: boolean; sensitivity: number; fov: nu
   add(gui, "armForce", "Arm strength (N)", 100, 3000, 50);
   add(gui, "armSpeed", "Arm speed (m/s)", 0.5, 6, 0.1);
   add(gui, "catchSpeed", "Fastest catch (m/s)", 1, 15, 0.1);
-  add(gui, "kickSpeed", "Kick power (m/s)", 1, 15, 0.1);
+  add(gui, "kickSpeed", "Kick power (m/s)", 0.5, 10, 0.1);
   add(gui, "turnAccel", "Turn strength", 0, 5, 0.05);
 
   const more = gui.addFolder("More: hands and kick").close();
   add(more, "armReach", "Arm reach (m)", 0.6, 1.8, 0.05);
   add(more, "grabRange", "Grab help (m)", 0, 1, 0.05);
-  add(more, "armStiffness", "Arm stiffness", 3, 25, 0.5);
+  add(more, "bodySwing", "Body swings on pulls", 0, 1, 0.05);
+  add(more, "throwSpeed", "Throw speed (m/s)", 1, 20, 0.5);
+  add(more, "bootForce", "Boot hold (N)", 0, 1500, 20);
   add(more, "wristTorque", "Wrist strength (Nm)", 0, 800, 10);
   add(more, "swingTime", "Swing after a catch (s)", 0.05, 4, 0.05);
   add(more, "tearSpin", "Spin after a miss", 0, 12, 0.1);
@@ -41,8 +43,11 @@ export function createPanel(view: { shake: boolean; sensitivity: number; fov: nu
   turn.add(view, "sensitivity", 0.2, 3, 0.05).name("Mouse speed");
   turn.add(view, "fov", 55, 100, 1).name("Field of view");
   turn.add(view, "shake").name("Camera shake");
-  const line = gui.addFolder("More: tether and strap").close();
-  add(line, "tetherRange", "Tether throw (m)", 1.5, 30, 0.5);
+  const line = gui.addFolder("More: gun, tether and strap").close();
+  add(line, "hookMass", "Hook weight (kg)", 0.2, 15, 0.1);
+  add(line, "hookSpeed", "Hook speed (m/s)", 5, 60, 1);
+  add(line, "hookRange", "Line length (m)", 5, 30, 1);
+  add(line, "tetherRange", "Clip by hand (m)", 1, 15, 0.1);
   add(line, "tetherStiffness", "Tether stiffness", 4, 40, 1);
   add(line, "tetherDamping", "Tether damping", 0, 1.5, 0.05);
   add(line, "reelSpeed", "Reel speed (m/s)", 0.5, 12, 0.1);

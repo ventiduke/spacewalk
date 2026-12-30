@@ -5,20 +5,26 @@ import { chromium } from "playwright-core";
 
 const address = process.argv[2] ?? "http://localhost:5179/";
 const only = process.argv[3]?.split(",");
-/** [ticks, input] pairs, run in order. `v` shows it from behind. */
+/** [ticks, input] pairs, run in order. `v` shows it from the helmet. */
+const BOTH = [true, true], HOLD = [50, { grip: BOTH }];
 const SCENES = {
-  hero: { cam: "hero" }, side: { cam: "side" }, dave: { cam: "dave" },
+  hero: { cam: "hero" }, dave: { cam: "dave" }, side: { cam: "side" }, station: { cam: "station" }, ringside: { cam: "near" },
   start: { play: [[30, {}]] },
-  rail: { play: [[24, { lookY: 0.012 }], [40, { grip: [true, true] }]] },
-  behind: { v: true, play: [[24, { lookY: 0.012 }], [40, { grip: [true, true] }]] },
-  charge: { v: true, play: [[60, { kick: true }]] },
-  kicked: { play: [[24, { lookY: 0.012 }], [30, { grip: [true, true] }], [30, { grip: [true, true], lookY: -0.022 }], [60, { kick: true, grip: [true, true] }], [70, {}], [60, { grip: [true, true] }]] },
-  tether: { v: true, debug: true, play: [[24, { lookY: 0.012 }], [1, { tether: true }], [80, { reel: -0.045 }], [50, { kick: true, lookY: -0.014 }], [50, {}]] },
-  taut: { v: true, play: [[24, { lookY: 0.012 }], [1, { tether: true }], [50, { kick: true, lookY: -0.014 }], [40, {}]] },
-  strap: { play: [[24, { lookY: 0.012 }], [1, { strap: true }], [20, {}], [40, { lookX: 0.035 }], [40, { grip: [true, true] }], [30, { grip: [true, true], moveZ: 1 }], [40, {}]] },
-  earth: { play: [[40, { lookY: 0.024, lookX: 0.03 }]] },
+  hold: { play: [HOLD] },
+  climb: { play: [HOLD, [30, { grip: BOTH, lookX: 0.05 }], [34, { grip: [true, false], moveZ: 1 }], [34, { grip: [false, true], moveZ: 1 }], [22, { grip: [true, false], moveZ: 1 }]] },
+  crouch: { play: [HOLD, [85, { grip: BOTH, kick: true }]] },
+  pushing: { play: [HOLD, [85, { grip: BOTH, kick: true }], [12, {}]] },
+  flying: { play: [HOLD, [85, { grip: BOTH, kick: true }], [110, {}]] },
+  gun: { play: [[1, { gun: true }], [35, {}]] },
+  fired: { play: [[1, { gun: true }], [35, { lookX: -0.0035 }], [2, { grip: [false, true] }], [18, {}]] },
+  hooked: { play: [[1, { gun: true }], [35, { lookX: -0.0035 }], [2, { grip: [false, true] }], [70, {}], [70, { reel: 0.06 }]] },
+  helmet: { v: true, play: [HOLD] },
+  rope: { play: [[1, { gun: true }], [35, { lookX: -0.0035 }], [2, { grip: [false, true] }], [60, {}], [2, { gun: true }], [30, { grip: [true, false] }], [30, { grip: [false, true] }], [24, { grip: [true, false] }]] },
+  suitback: { near: [0.35, 0.35, 2.1], play: [[30, {}]] }, suitfront: { near: [-0.9, 0.35, -1.9], play: [[30, {}]] }, suitside: { near: [2.1, 0.2, -0.2], play: [HOLD] },
+  suitclose: { near: [-0.35, 0.65, -0.95], play: [[30, {}]] }, limp: { near: [0.6, 0.6, 2.2], who: 1, play: [[60, {}]] },
+  debug: { debug: true, play: [HOLD, [60, { grip: BOTH, kick: true }]] },
 };
-const IDLE = { lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, reel: 0 };
+const IDLE = { lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0 };
 
 let browser;
 for (const channel of ["msedge", "chrome"]) try { browser = await chromium.launch({ channel, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] }); break; } catch { /* try the next */ }
@@ -28,7 +34,8 @@ const began = Date.now(), clock = () => `${((Date.now() - began) / 1000).toFixed
 // One page for all scenes: loading is the slow part, and many pages at once choke the graphics card.
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") { bad++; console.log(m.text().slice(0, 600)); } });
-page.on("pageerror", (e) => { bad++; console.log("crashed:", e.message); });
+const told = new Set();
+page.on("pageerror", (e) => { bad++; if (!told.has(e.message)) console.log("crashed:", e.message, e.stack?.split("\n")[2]); told.add(e.message); });
 await page.goto(address);
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
 console.log("ready after", clock());
@@ -37,7 +44,7 @@ for (const [name, s] of Object.entries(SCENES)) {
   const info = await page.evaluate(async ([s, IDLE]) => {
     document.getElementById("start").hidden = true;
     document.getElementById("hud").hidden = !!s.cam;
-    window.__game.scene({ cam: s.cam ?? null, third: !!s.v, debug: !!s.debug });
+    window.__game.scene({ cam: s.cam ?? null, helmet: !!s.v, debug: !!s.debug, near: s.near ?? null, who: s.who ?? 0 });
     const sim = window.__game.sim, seen = [];
     for (const [ticks, input] of s.play ?? [[60, {}]]) for (let i = 0; i < ticks; i++) {
       sim.step([{ ...IDLE, ...input }]);

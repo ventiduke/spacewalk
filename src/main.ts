@@ -1,26 +1,31 @@
 // Input and drawing. All the rules are in src/sim.
 import * as THREE from "three";
+import { CSM } from "three/addons/csm/CSM.js";
 import { DebugView } from "./draw/debug";
 import { Rope } from "./draw/ropes";
+import { painted } from "./draw/paint";
 import { createSky, SUN } from "./draw/sky";
-import { Q, Suit, torso, V } from "./draw/suit";
+import { Q, Suit, V } from "./draw/suit";
+import { VISOR } from "./draw/suitparts";
 import { drawParts, place } from "./draw/things";
+import { SPACEPLANE, SUITS } from "./draw/workshop";
 import { Hud } from "./hud";
 import { options } from "./options";
 import { createPanel } from "./panel";
-import { EYE, idle, type Input } from "./sim/astronaut";
+import { CAMERA, cameraPull, EYE, handAt, HARNESS, idle, pushLine, type Input } from "./sim/astronaut";
 import { curious } from "./sim/bot";
 import { createRng } from "./rng";
 import { type Line } from "./sim/lines";
 import { createYard } from "./sim/level";
+import { PLANE } from "./sim/station";
 import { STEP, type Sim } from "./sim/sim";
-import { initPhysics, type Thing } from "./sim/space";
+import { initPhysics, toWorld, type Thing } from "./sim/space";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.12;
 renderer.autoClear = false;
 renderer.info.autoReset = false;
 document.body.prepend(renderer.domElement);
@@ -31,22 +36,29 @@ scene.add(camera);
 const sky = createSky();
 
 // One hard sun, and a little blue light from the Earth below. Shadows are nearly black.
-const sun = new THREE.DirectionalLight("#fff6ea", 3.3);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.normalBias = 0.02;
-sun.shadow.bias = -0.0002;
-Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 100 });
-const earthlight = new THREE.HemisphereLight("#05070b", "#3d6fb8", 0.42);
-scene.add(sun, sun.target, earthlight);
+// Three shadow pictures: a fine one close by, coarser ones for the station far off.
+const sun = new CSM({ parent: scene, camera, cascades: 3, maxFar: 110, mode: "custom", customSplitsCallback: (_n: number, _near: number, _far: number, out: number[]) => { out.push(0.075, 0.27, 1); }, shadowMapSize: 2048, lightDirection: SUN.clone().negate(), lightIntensity: 3.5, lightMargin: 60, lightFar: 300 });
+sun.lights.forEach((l, i) => { l.color.set("#fff4e4"); l.shadow.normalBias = [0.02, 0.04, 0.1][i]; l.shadow.bias = -0.0002; });
+const sunlit = new WeakSet<THREE.Material>();
+/** Every surface has to be told about the shadows once. */
+const shine = (root: THREE.Object3D) => root.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m instanceof THREE.MeshStandardMaterial && !sunlit.has(m)) { sunlit.add(m); sun.setupMaterial(m); } });
+const earthlight = new THREE.HemisphereLight("#0a0e16", "#5f8ac4", 0.62);
+scene.add(earthlight);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(sky.scene, 0.02, 0.1, 100).texture;
-scene.environmentIntensity = 0.3;
+scene.environmentIntensity = 0.55;
+// The visor mirrors a brighter copy of the surroundings, with a sunlit station in it.
+{
+  const room = createSky().scene, slab = (w: number, h: number, x: number, y: number, z: number, c: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(c, c * 0.97, c * 0.9), depthTest: false })); m.position.set(x, y, z); m.lookAt(0, 0, 0); m.renderOrder = 5; room.add(m);
+  };
+  for (const s of [-1, 1]) { slab(44, 1.3, 0, 3 * s - 2, 16 * s, 0.9); slab(3.4, 14, 13 * s, 5, 15 * s, 0.35); slab(3.4, 14, -9 * s, 4, 17 * s, 0.3); slab(7, 5, 6 * s, -5, -14 * s, 1.1); slab(1.4, 26, 18, 2, 5 * s, 0.7); slab(1.4, 26, -18, 2, 5 * s, 0.7); }
+  VISOR.envMap = pmrem.fromScene(room, 0, 0.1, 100, { size: 512 }).texture;
+  VISOR.envMapIntensity = 1.9;
+}
 
 const lamp = new THREE.SpotLight("#e8f1ff", 26, 22, 0.52, 0.65, 1.8);
-lamp.position.set(0.08, 0.14, -0.05);
-lamp.target.position.set(0, -0.05, -5);
-camera.add(lamp, lamp.target);
+scene.add(lamp, lamp.target); // on the helmet, just in front of the visor
 
 // Specks of dust close by. Without them you cannot tell in open space that you are moving.
 const DUST = 260, BOX = 14, specks = new THREE.BufferGeometry(), seed = createRng(3);
@@ -75,40 +87,63 @@ if (!options.hud) panel.hide();
 
 // --- the yard and its drawings ---
 
-const ROPE = { tether: new THREE.MeshStandardMaterial({ color: "#ff8a2b", roughness: 0.6 }), strap: new THREE.MeshStandardMaterial({ color: "#5cc8ff", roughness: 0.6 }) };
+const ROPE = { tether: new THREE.MeshStandardMaterial({ color: "#ff9a3c", roughness: 0.6, emissive: "#ff7a18", emissiveIntensity: 0.28 }), strap: new THREE.MeshStandardMaterial({ color: "#5cc8ff", roughness: 0.6, emissive: "#2a9be0", emissiveIntensity: 0.25 }) };
 let sim: Sim;
 let bot: () => Input;
 let drawings: { thing: Thing; object: THREE.Object3D }[] = [];
 let suits: Suit[] = [];
+const wardrobe = SUITS.map((parts) => new Suit(parts)), plane = SPACEPLANE; // made once
 let world = new THREE.Group();
+let firingRope: Rope | null = null;
 const ropes = new Map<Line, { rope: Rope; clip: THREE.Mesh }>();
 scene.add(world);
 
 function restart() {
   if (sim) sim.free();
   scene.remove(world);
+  world.remove(hookMesh, guide, ...rings); // these are kept
+  plane.removeFromParent(); // kept
   world.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   world = new THREE.Group();
   scene.add(world);
   ropes.clear();
+  firingRope = null;
+  hud.reach = [null, null]; // these point into the old yard
+  world.add(hookMesh, guide, ...rings);
   sim = createYard(options.seed);
   bot = curious(sim, 0, createRng(options.seed));
   drawings = [];
-  suits = sim.astronauts.map((a) => new Suit(["#d8432b", "#3f8fd6"][a.index % 2]));
+  suits = sim.astronauts.map((a) => wardrobe[a.index % 2]);
+  for (const s of suits) scene.add(s.group);
   for (const thing of sim.things) {
     if (thing.kind === "astronaut") {
-      const a = sim.astronauts[thing.owner];
-      if (!a.limp) { world.add(suits[a.index].group); continue; }
-      const object = torso("#3f8fd6");
-      drawings.push({ thing, object });
-      world.add(object);
+      if (!sim.astronauts[thing.owner].limp) continue;
+      drawings.push({ thing, object: new THREE.Object3D() });
     } else {
-      const object = drawParts(thing.parts);
+      const object = thing.kind === "limb" ? new THREE.Object3D() : drawParts(thing.parts);
+      if (thing.name === "Station") { plane.position.copy(V(PLANE.pos)); plane.quaternion.copy(Q(PLANE.rot)); object.add(plane); }
       drawings.push({ thing, object });
       world.add(object);
     }
   }
+  shine(scene);
 }
+
+// Small rings on what each hand would grab, dots along the way a jump would go, and the hook in flight.
+const ringPicture = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d")!; g.lineWidth = 8; g.strokeStyle = "#fff"; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.stroke();
+  return new THREE.CanvasTexture(c);
+})();
+const rings = ["#7fe3ff", "#ffc53d"].map((color) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringPicture, color, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
+  s.scale.setScalar(0.032); s.renderOrder = 9;
+  return s;
+});
+const guide = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffc53d", toneMapped: false }), 12);
+guide.frustumCulled = false;
+const hookMesh = new THREE.Group();
+hookMesh.add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 10).rotateX(-Math.PI / 2), ROPE.tether), new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.016, 8, 20), ROPE.tether));
 restart();
 
 // --- input ---
@@ -116,8 +151,8 @@ restart();
 const keys = new Set<string>();
 const taps = new Set<string>(); // keys that act once for each press
 const mouse = { x: 0, y: 0, left: false, right: false, wheel: 0 };
-let playing = false, third = options.cam === "third", seconds = 0;
-const start = document.getElementById("start")!;
+let playing = false, helmet = false, seconds = 0, back = CAMERA.back;
+const start = document.getElementById("start")!, button = start.querySelector("button")!;
 
 function setPlaying(on: boolean) {
   playing = on;
@@ -126,6 +161,7 @@ function setPlaying(on: boolean) {
   if (!on) { keys.clear(); mouse.left = mouse.right = false; mouse.x = mouse.y = 0; }
 }
 start.addEventListener("click", async () => {
+  if (button.disabled) return;
   try { await renderer.domElement.requestPointerLock(); } catch { /* no lock here: the mouse still works inside the window */ }
   setPlaying(true);
 });
@@ -141,7 +177,7 @@ addEventListener("keydown", (e) => {
   keys.add(e.code);
   taps.add(e.code);
   if (e.code === "KeyR") restart();
-  if (e.code === "KeyV") third = !third;
+  if (e.code === "KeyV") helmet = !helmet;
   if (e.code === "KeyB") debug.group.visible = !debug.group.visible;
   if (e.code === "KeyL") lamp.visible = !lamp.visible;
   if (e.code === "KeyH") { const h = document.getElementById("hud")!; h.hidden = !h.hidden; }
@@ -154,7 +190,7 @@ addEventListener("mousemove", (e) => {
   mouse.x += e.movementX * 0.0021 * view.sensitivity;
   mouse.y += e.movementY * 0.0021 * view.sensitivity;
 });
-addEventListener("wheel", (e) => { if (playing) mouse.wheel += -Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.45; }, { passive: true });
+addEventListener("wheel", (e) => { if (playing) mouse.wheel += -Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.8; }, { passive: true });
 
 function readInput(): Input {
   if (options.auto || (options.freeze !== null && !options.cam)) return bot();
@@ -164,7 +200,7 @@ function readInput(): Input {
     lookX: mouse.x, lookY: mouse.y,
     moveX: down("KeyD") - down("KeyA"), moveZ: down("KeyW") - down("KeyS"), roll: down("KeyE") - down("KeyQ"),
     grip: [mouse.left, mouse.right], kick: keys.has("Space"),
-    tether: taps.has("KeyT"), strap: taps.has("KeyF"), reel: mouse.wheel,
+    tether: taps.has("KeyT"), strap: taps.has("KeyF"), gun: taps.has("KeyG"), reel: mouse.wheel + down("KeyX") * 0.06,
   };
   mouse.x = mouse.y = mouse.wheel = 0;
   taps.clear();
@@ -175,19 +211,21 @@ function readInput(): Input {
 
 const CAMERAS: Record<string, { at: [number, number, number]; to: [number, number, number] }> = {
   hero: { at: [9.5, 5.2, 8.5], to: [-0.5, 0.2, -4.5] },
+  station: { at: [2, 16, -14], to: [13, 8, -48] },
+  near: { at: [0, 6, -30], to: [14, 7, -44] },
   top: { at: [0, 34, -5], to: [0, 0, -5.01] },
   side: { at: [24, 5, 3], to: [0, 1, -7] },
   dave: { at: [-1.2, 3.9, -2], to: [-2.4, 3.0, -4.6] },
 };
 const eye = new THREE.Vector3(), pos = new THREE.Vector3(), rot = new THREE.Quaternion(), look = new THREE.Quaternion(), extra = new THREE.Quaternion();
-let shake = 0;
+let drawn = 0, shake = 0, near: number[] | null = null, nearWho = 0;
 
 function draw(alpha: number, dt: number) {
   for (const d of drawings) place(d.object, d.thing, alpha);
   const placed = new Map(drawings.map((d) => [d.thing, d.object]));
 
   sim.astronauts.forEach((a, i) => {
-    if (a.limp) return;
+    if (a.limp) { suits[i].hang(a, (t) => { const o = placed.get(t)!; return { p: o.position, q: o.quaternion }; }); return; }
     place(world, a.thing, alpha); // borrowed for a moment to work out the pose
     pos.copy(world.position); rot.copy(world.quaternion);
     world.position.set(0, 0, 0); world.quaternion.identity();
@@ -200,14 +238,22 @@ function draw(alpha: number, dt: number) {
       const o = h.thing && placed.get(h.thing);
       return o ? V(h.local).applyQuaternion(o.quaternion).add(o.position) : null;
     });
-    const first = i === 0 && !third && !options.cam;
-    suits[i].update(a, pos, rot, look, grips, dt, first);
+    const first = i === 0 && helmet && !options.cam;
+    if (i === 0) a.first = first;
+    suits[i].update(a, sim.space, pos, rot, look, grips, alpha, dt, first);
     if (i > 0) return;
+    drawMarks(alpha, dt);
 
     eye.copy(V(EYE)).applyQuaternion(rot).add(pos);
+    lamp.position.set(0, 0.12, -0.3).applyQuaternion(look).add(eye);
+    lamp.target.position.set(0, -0.05, -6).applyQuaternion(look).add(eye);
     camera.quaternion.copy(look);
-    if (third) camera.position.copy(pos).add(new THREE.Vector3(0.7, 0.9, 3.4).applyQuaternion(look));
-    else camera.position.copy(eye);
+    if (helmet) camera.position.copy(eye);
+    else {
+      const room = cameraPull(a, sim.space, pos, look);
+      back = room < back ? room : back + (room - back) * (1 - Math.exp(-4 * dt)); // in at once, out slowly
+      camera.position.copy(pos).add(new THREE.Vector3(CAMERA.side * Math.min(1, back / 1.5), CAMERA.up, back).applyQuaternion(look));
+    }
     if (view.shake && shake > 0.001) {
       const t = performance.now() / 1000;
       camera.quaternion.multiply(extra.setFromEuler(new THREE.Euler(Math.sin(t * 61) * shake * 0.03, Math.sin(t * 47 + 1) * shake * 0.03, Math.sin(t * 53 + 2) * shake * 0.05)));
@@ -215,17 +261,22 @@ function draw(alpha: number, dt: number) {
     shake *= Math.exp(-7 * dt);
   });
   const fixed = options.cam ? CAMERAS[options.cam] : undefined;
+  if (near) { // a photographer who follows one astronaut, for pictures of the suit
+    place(probe, sim.astronauts[nearWho].thing, alpha);
+    camera.position.set(near[0], near[1], near[2]).applyQuaternion(probe.quaternion).add(probe.position);
+    camera.up.set(0, 1, 0).applyQuaternion(probe.quaternion);
+    camera.lookAt(new THREE.Vector3(0, near[1] > 0.6 ? 0.55 : -0.12, 0).applyQuaternion(probe.quaternion).add(probe.position));
+  }
   if (fixed) { camera.position.set(...fixed.at); camera.up.set(0, 1, 0); camera.lookAt(...fixed.to); }
-  if (camera.fov !== view.fov) { camera.fov = view.fov; camera.updateProjectionMatrix(); }
+  if (camera.fov !== view.fov) { camera.fov = view.fov; camera.updateProjectionMatrix(); sun.updateFrustums(); }
 
   drawLines(alpha, dt);
 
-  // The sun's shadows follow you in whole pixels, so their edges stay still.
-  const focus = fixed ? new THREE.Vector3(-1, 0, -6) : pos.clone();
-  const texel = 42 / 4096, across = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), over = new THREE.Vector3().crossVectors(SUN, across);
-  const sx = Math.round(focus.dot(across) / texel) * texel, sy = Math.round(focus.dot(over) / texel) * texel;
-  sun.target.position.copy(across).multiplyScalar(sx).addScaledVector(over, sy).addScaledVector(SUN, focus.dot(SUN));
-  sun.position.copy(sun.target.position).addScaledVector(SUN, 50);
+  camera.updateMatrixWorld();
+  sun.update();
+  // Shadows close by are redrawn for every picture, those far off in turns.
+  drawn++;
+  sun.lights.forEach((l, i) => { l.shadow.autoUpdate = false; l.shadow.needsUpdate = i === 0 || drawn < 4 || !playing && !options.auto || drawn % 4 === (i === 1 ? 1 : 3) || i === 1 && drawn % 2 === 1; });
 
   middle.value.copy(camera.position);
   dots.value = renderer.getPixelRatio();
@@ -242,14 +293,18 @@ function drawLines(alpha: number, dt: number) {
   for (const line of live) {
     let r = ropes.get(line);
     if (!r) {
-      r = { rope: new Rope(line.kind === "tether" ? 0.012 : 0.017, ROPE[line.kind]), clip: new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 20), ROPE[line.kind]) };
+      r = { rope: new Rope(line.kind === "tether" ? 0.018 : 0.02, ROPE[line.kind]), clip: new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 20), ROPE[line.kind]) };
       r.clip.castShadow = true;
       ropes.set(line, r);
       world.add(r.rope.mesh, r.clip);
+      shine(r.clip); shine(r.rope.mesh);
     }
     // The ends follow the drawn bodies, so the rope does not tremble between ticks.
     const at = (thing: Thing, local: { x: number; y: number; z: number }) => { place(probe, thing, alpha); return V(local).applyQuaternion(probe.quaternion).add(probe.position); };
-    const points = [at(line.a.thing, line.a.local), ...line.wraps.map((w) => at(w.thing, w.local)), at(line.b.thing, line.b.local)];
+    // The rope runs through the hands that hold it, nearest to me first.
+    const owner = sim.astronauts[line.a.thing.owner];
+    const held = owner.hands.filter((h) => h.rope?.line === line).sort((x, y) => y.rope!.far - x.rope!.far).map((h) => V(h.relPrev).lerp(V(h.rel), alpha).add(at(line.a.thing, { x: 0, y: 0, z: 0 })));
+    const points = [at(line.a.thing, line.a.local), ...held, ...line.wraps.map((w) => at(w.thing, w.local)), at(line.b.thing, line.b.local)];
     r.rope.update(points, line.length, dt);
     r.clip.position.copy(points.at(-1)!);
     r.clip.lookAt(points.at(-2)!);
@@ -258,6 +313,31 @@ function drawLines(alpha: number, dt: number) {
 }
 const probe = new THREE.Object3D();
 
+function drawMarks(alpha: number, dt: number) {
+  const a = sim.astronauts[0], m = new THREE.Matrix4();
+  rings.forEach((r, i) => {
+    const goal = a.hands[i].goal ?? hud.reach[i];
+    r.visible = options.hud && !options.cam && !!goal && a.hands[i].state !== "gripped";
+    if (goal) r.position.copy(V(toWorld(goal.thing, goal.local)));
+  });
+  guide.visible = !!a.footing && a.charge > 0;
+  if (guide.visible) {
+    const d = V(pushLine(a)), far = 0.12 + 0.3 * a.charge;
+    for (let i = 0; i < 12; i++) guide.setMatrixAt(i, m.makeTranslation(pos.x + d.x * (1 + i * far), pos.y + d.y * (1 + i * far), pos.z + d.z * (1 + i * far)));
+    guide.instanceMatrix.needsUpdate = true;
+  }
+  const hook = a.gun.hook;
+  hookMesh.visible = !!hook;
+  if (hook) {
+    hookMesh.position.copy(V(hook.prev)).lerp(V(hook.pos), alpha);
+    const from = V(HARNESS).applyQuaternion(rot).add(pos), hand = V(handAt(a, a.hands[1]));
+    hookMesh.lookAt(hand); hookMesh.rotateY(Math.PI);
+    if (!firingRope) { firingRope = new Rope(0.018, ROPE.tether); world.add(firingRope.mesh); }
+    const points = [from, hand, hookMesh.position.clone()];
+    firingRope.update(points, (from.distanceTo(hand) + hand.distanceTo(hookMesh.position)) * 1.03, dt);
+  } else if (firingRope) { world.remove(firingRope.mesh); firingRope.dispose(); firingRope = null; }
+}
+
 function react() {
   for (const e of sim.events) {
     if (e.who !== 0) continue;
@@ -265,8 +345,10 @@ function react() {
     if (e.type === "bonk") { shake = Math.max(shake, e.strength); if (e.strength > 0.45) hud.flash(e.strength * 0.4); }
     if (e.type === "kick") shake = Math.max(shake, e.strength * 0.35);
     if (e.type === "catch" && e.strength > 0.45) shake = Math.max(shake, e.strength * 0.5);
-    if (e.type === "miss" && e.strength > 0) hud.note("Nothing to push off from");
-    else if (e.type === "miss") hud.note("Nothing to clip to");
+    if (e.type === "fire") shake = Math.max(shake, 0.6);
+    if (e.type === "throw") shake = Math.max(shake, e.strength * 0.3);
+    if (e.type === "hook") hud.note("Hooked. G puts the gun away, then pull hand over hand");
+    if (e.note) hud.note(e.note);
   }
 }
 
@@ -274,15 +356,25 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  sun.updateFrustums();
 }
 addEventListener("resize", resize);
 resize();
+
+// A slower computer gets a slightly less sharp picture instead of a jerky one.
+let sharp = Math.min(devicePixelRatio, 2), slow = 0, calm = 0;
+function keepSmooth(ms: number) {
+  if (ms > 250) return; // the window was hidden
+  slow = slow * 0.98 + (ms > 18.5 ? 0.02 : 0);
+  if (slow > 0.45 && ++calm > 60 && sharp > 0.7) { sharp = Math.max(0.7, sharp * 0.85); renderer.setPixelRatio(sharp); slow = calm = 0; }
+}
 
 // The simulation always runs at 60 steps a second, however fast the screen is.
 let last = 0, owed = 0;
 function tick() { sim.step([readInput()]); seconds += STEP; react(); }
 function frame(now: number) {
   const dt = Math.min((now - last) / 1000, 0.1);
+  if (playing || options.auto) keepSmooth(now - last);
   last = now;
   if (playing || options.auto) {
     owed += dt;
@@ -292,8 +384,8 @@ function frame(now: number) {
 }
 
 setPlaying(false);
+await Promise.all([painted(), renderer.compileAsync(scene, camera)]); // before the first drawing, so the browser can prepare the surfaces side by side
 draw(1, 0);
-await renderer.compileAsync(scene, camera);
 if (options.freeze !== null) {
   for (let i = 0; i < options.freeze; i++) { tick(); if (i > options.freeze - 90) draw(1, STEP); }
   renderer.setAnimationLoop(() => draw(1, 0));
@@ -301,6 +393,8 @@ if (options.freeze !== null) {
   last = performance.now();
   renderer.setAnimationLoop(frame);
 }
+
+button.textContent = "Play"; button.disabled = false;
 
 // Test scripts read this.
 declare global { interface Window { __game?: unknown } }
@@ -311,5 +405,5 @@ window.__game = {
   get draws() { return renderer.info.render.calls; },
   get triangles() { return renderer.info.render.triangles; },
   /** Starts the yard again with a given view, so one page can show many scenes. */
-  scene(v: { cam: string | null; third: boolean; debug: boolean }) { restart(); options.cam = v.cam; third = v.third; debug.group.visible = v.debug; shake = 0; },
+  scene(v: { cam: string | null; helmet: boolean; debug: boolean; near: number[] | null; who: number }) { restart(); near = v.near; nearWho = v.who; if (near) v.cam = "none"; options.cam = v.cam; helmet = v.helmet; back = CAMERA.back; debug.group.visible = v.debug; shake = 0; },
 };

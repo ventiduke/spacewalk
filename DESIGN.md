@@ -10,22 +10,40 @@ A physics sandbox for a future multiplayer game: coworkers on a spacewalk, repai
 
 ## Steps
 
-1. Movement: hands, kick, rotation, two trusses, loose things. **Built, waiting for a playtest**
-2. Lines: tether, rail strap, limp coworker. **Built, waiting for a playtest**
-3. First visual pass: sun, shadows, stars, Earth, lamp. **Built, waiting for a playtest**
+1. Movement: hands, kick, rotation, two trusses, loose things. **Rebuilt after the first playtest, waiting for the second**
+2. Lines: tether, rail strap, limp coworker, grapple gun. **Built, waiting for a playtest**
+3. First visual pass: sun, shadows, stars, Earth, lamp. **Built.** Second pass towards real photographs of a space station, slightly futuristic: suit, station with a ring, surfaces, light. **Built, waiting for the user's view**
 4. Gadgets: jet pack, grav boots, wrench and bolt
 5. Machines: mini ship, mechanical arm, exo loader, one at a time
 
 Later ideas: meteorites, suit punctures that act as thrusters, voice along tethers, debris storms, day and night.
 
+## First playtest, 2026-12-30
+
+The user said: the kick was too strong and worked in any direction, when it should come from the feet; third person instead of first; W A S D while gripping did not feel right, it should be grabbing hand over hand, pushing and pulling; more things should be grabbable; a grapple gun that knocks you back when fired; and it should feel like real physics.
+
 ## Choices made while building
 
 Change any of these if they do not feel good.
 
+- **Limbs only push.** Hands and legs never set a speed or a place. They push with limited force, and the same push goes to what they hold.
+- **Hands** need a moment to travel. Holding the button draws you in to a bent arm. A direction key makes the free hand reach that way and the holding arm haul you that way, so climbing is one key and two alternating buttons. Part of every pull swings the body.
+- **Everything can be grabbed.** Rails come first, then other structure. Small loose things only when you look at them.
+- **The jump comes from the feet.** Holding the key hooks the boots onto something close, crouches and swings the body in line with the crosshair, which takes about a second. Letting go pushes from the feet through the body, over half a metre. Let go early and you leave crooked. Flat surfaces only allow about 55 degrees from straight off. In flight, holding the key swings the legs towards what is ahead, to land on.
+- **The camera is steady** while the body tumbles. V still gives the helmet view.
+- **Grapple gun:** the hook weighs 1.6 kg and leaves at 20 m/s, so firing costs you about 0.3 m/s and some spin. It also hits what it lands on. The line is on the harness, so the gun can be put away and both hands used.
 - **Only two things break the core rule.** Turning yourself in open space, which is weak, and the station slowly returning to its place. The second has a switch in the sliders.
-- **Heavy or light.** Things under 60 kg are carried in the hand and follow your view. Heavier ones you hang on to, and W A S D moves you instead.
-- **The kick goes where you look,** up to 80 degrees from straight off the surface. Facing the surface, you go straight back. For a third of a second you slip past what you kicked. Before that, almost every jump tripped over the truss.
-- **Catching** has three outcomes. Below 2.5 m/s it is clean. Up to 5.5 m/s it holds, but the arm goes limp for a moment and you swing. Above that the hand is torn off, you spin, and the hand is numb for 0.7 s. A full kick is 6.5 m/s, so the longest jump is also the one you cannot catch.
-- **The view** stays steady while you turn slowly, and is dragged along when you spin fast.
-- **The tether bends around things** and presses on them, so you can swing around a truss or wind yourself up. It is thrown up to 7 m.
-- **Hull and solar panels are smooth.** You can kick off them but not grip them, so rails matter.
+- **Heavy or light.** Things under 60 kg are carried in the hand. Heavier ones you hang on to.
+- **Catching** has three outcomes. Below 2.5 m/s it is clean. Up to 5.5 m/s it holds, but the arm goes limp for a moment and you swing. Above that the hand is torn off, you spin, and the hand is numb for 0.7 s. A full jump is 3.4 m/s. Reeling yourself in can go faster.
+- **For half a second after a jump** you slip past what you pushed off. Before that, almost every jump tripped over the truss.
+- **The tether bends around things** and presses on them, so you can swing around a truss or wind yourself up.
+
+## Second playtest
+
+The user said: it feels better; you should be able to grab the tether and pull yourself along it, with the same force on what it is tied to; the astronaut looked flimsy and unrealistic; the look should be realistic, after photographs of the International Space Station, with a slightly futuristic twist. Two reference pictures: a station with a ring, and a sheet for a slim spacesuit.
+
+- **Pulling on the rope:** each hand takes the rope at the end of its reach and bends its arm with limited force (the same arm strength as climbing). The rope carries that force to the other end, round every bend. Behind the hands the harness takes up the slack.
+- **Not tipping over:** the arms lead the rope up to 28 cm past the body's middle, on whichever side turns the body head first. It is still one pull, equal at both ends.
+- **The big station** is one solid body of 300 tonnes, about 30 m beyond truss B. All of it can be hooked, held and climbed.
+- **No model files.** Shapes and surfaces are made in code, so sizes match the physics and the download stays small. Surfaces have a real size in metres.
+- **The lamp sits on the helmet**, not on the camera. On the camera it washed out your own back.

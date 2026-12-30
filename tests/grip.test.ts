@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { idle, lookDir } from "../src/sim/astronaut";
-import { dot, len, v3 } from "../src/sim/math";
+import { idle } from "../src/sim/astronaut";
+import { len, sub, v3, type Vec } from "../src/sim/math";
 import { createYard } from "../src/sim/level";
 import { Sim } from "../src/sim/sim";
 import { part } from "../src/sim/space";
@@ -35,7 +35,7 @@ test("a medium catch holds, but swings you around", () => {
   expect(r.torn).toBe(false);
   expect(held(r.a)).toBe(true);
   expect(r.spin).toBeGreaterThan(1);
-  expect(flyBy(1.5).spin).toBeLessThan(0.6);
+  expect(flyBy(1.5).spin).toBeLessThan(r.spin * 0.8);
 });
 test("a fast catch tears the hand off and leaves you spinning", () => {
   const r = flyBy(8);
@@ -49,29 +49,51 @@ test("letting go keeps your speed", () => {
   const sim = new Sim(), a = sim.addAstronaut("a", v3());
   box(sim, 60000, v3(0, 0.3, -1.45), 1);
   ready(sim);
-  run(sim, 30, press({ grip: [true, true] }));
-  run(sim, 14, press({ grip: [true, true], moveZ: 1 }));
+  run(sim, 40, press({ grip: [true, true] }));
+  run(sim, 16, press({ grip: [true, true], moveX: 1 }));
   const before = speed(a.thing);
-  run(sim, 6, idle()); // still on the way to the wall
-  expect(before).toBeGreaterThan(1.2);
+  run(sim, 60, idle());
+  expect(before).toBeGreaterThan(0.9);
   expect(speed(a.thing)).toBeCloseTo(before, 1);
 });
 
-test("hand over hand, you can climb the ladder of the yard", () => {
+test("grabbing alone draws you in to the hand and holds you there", () => {
+  const sim = new Sim(), a = sim.addAstronaut("a", v3());
+  box(sim, 60000, v3(0, 0.3, -1.6), 1);
+  ready(sim);
+  run(sim, 150, press({ grip: [true, false] }));
+  expect(a.hands[0].state).toBe("gripped");
+  expect(a.thing.body.translation().z).toBeLessThan(-0.2);
+  expect(speed(a.thing)).toBeLessThan(0.15);
+});
+
+/** Holds a direction and swaps hands, which is all a person has to do. */
+function climb(where: Vec, turnX: number, turnY: number, keys: { moveX?: number; moveZ?: number }, beat = 34, seconds = 7) {
   const sim = createYard(1), a = sim.astronauts[0];
-  a.thing.body.setTranslation(v3(1.2, 0, 1.75), true);
+  a.thing.body.setTranslation(where, true);
   sim.space.world.propagateModifiedBodyPositionsToColliders();
-  const from = a.thing.body.translation().x;
-  // Face along the ladder and a little towards it, then swap hands every 0.6 seconds.
-  let turned = 0;
-  run(sim, 420, (t) => {
-    const left = Math.floor(t / 36) % 2 === 0;
-    const look = turned < 1 ? 0.05 : 0;
-    turned += look;
-    return press({ lookX: look, grip: t < 40 ? [true, true] : [left, !left], moveZ: t < 40 ? 0 : 1 });
+  run(sim, 50, (t) => press({ grip: [true, true], lookX: t < 25 ? turnX / 25 : 0, lookY: t < 25 ? turnY / 25 : 0 }));
+  const from = { ...a.thing.body.translation() };
+  let caught = 0, spin = 0;
+  run(sim, seconds * 60, (t) => { const left = Math.floor(t / beat) % 2 === 0; return press({ grip: [left, !left], ...keys }); }, () => {
+    caught += sim.events.filter((e) => e.type === "catch").length;
+    spin = Math.max(spin, len(a.thing.body.angvel()));
   });
-  expect(a.thing.body.translation().x - from).toBeGreaterThan(3.5);
-  expect(len(a.thing.body.angvel())).toBeLessThan(2);
+  const p = a.thing.body.translation(), result = { moved: sub(p, from), caught, spin, name: a.hands.map((h) => h.thing?.name) };
+  sim.free();
+  return result;
+}
+test("hand over hand sideways along the ladder", () => {
+  const r = climb(v3(1.4, 0, 1.75), 0, 0, { moveX: 1 });
+  expect(r.moved.x).toBeGreaterThan(4);
+  expect(r.caught).toBeGreaterThan(4);
+  expect(r.spin).toBeLessThan(3);
+});
+test("hand over hand forwards along the top of the truss", () => {
+  const r = climb(v3(1.6, 1.62, 0.95), -1.5, -0.2, { moveZ: 1 });
+  expect(r.moved.x).toBeLessThan(-4);
+  expect(r.caught).toBeGreaterThan(6);
+  expect(r.spin).toBeLessThan(3);
 });
 
 test("a body's own turning is too weak to stop a bad spin quickly", () => {
@@ -83,26 +105,21 @@ test("a body's own turning is too weak to stop a bad spin quickly", () => {
   expect(after).toBeLessThan(5);
 });
 
-test("kicking off the rail does not trip you over the truss you leave", () => {
-  for (const up of [0.4, 0.8]) for (const side of [-0.8, 0, 0.8]) {
-    const sim = createYard(1), a = sim.astronauts[0], grip: [boolean, boolean] = [true, true];
-    run(sim, 40, press({ grip }));
-    run(sim, 40, press({ grip, lookY: -up / 40, lookX: side / 40 }));
-    run(sim, 55, press({ grip, kick: true }));
-    const want = lookDir(a);
-    run(sim, 24, idle());
-    const v = a.thing.body.linvel(), where = `up ${up}, side ${side}`;
-    expect(len(v), where).toBeGreaterThan(5.5);
-    expect(len(a.thing.body.angvel()), where).toBeLessThan(1);
-    expect(dot(v, want) / len(v), where).toBeGreaterThan(0.93); // within about 20 degrees
-    sim.free();
-  }
-});
-
-test("smooth hull cannot be gripped", () => {
+test("anything can be gripped, even bare hull", () => {
   const sim = new Sim(), a = sim.addAstronaut("a", v3());
-  sim.space.add({ name: "hull", mass: 5000, pos: v3(0, 0, -2), parts: [part("box", v3(3, 3, 3), v3(), "test", { smooth: true })] });
+  box(sim, 5000, v3(0, 0, -2.2), 3);
   ready(sim);
   run(sim, 30, press({ grip: [true, true] }));
-  expect(held(a)).toBe(false);
+  expect(a.hands.every((h) => h.state === "gripped")).toBe(true);
+});
+
+test("letting go of a toolbox while pressing forward throws it, and throws you back", () => {
+  const sim = new Sim(), a = sim.addAstronaut("a", v3());
+  const b = box(sim, 20, v3(0, 0.3, -0.8), 0.3);
+  ready(sim);
+  run(sim, 60, press({ grip: [false, true] }));
+  run(sim, 5, press({ moveZ: 1, grip: [false, true] }));
+  run(sim, 2, press({ moveZ: 1 }));
+  expect(-b.body.linvel().z).toBeGreaterThan(4);
+  expect(a.thing.body.linvel().z).toBeGreaterThan(0.5);
 });

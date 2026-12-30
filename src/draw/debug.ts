@@ -1,6 +1,6 @@
 // The debug view: forces, grip points, lines and collision shapes.
 import * as THREE from "three";
-import { HARNESS, lookDir, shoulder } from "../sim/astronaut";
+import { HARNESS, lookDir, pushLine, shoulder } from "../sim/astronaut";
 import { linePoints } from "../sim/lines";
 import type { Sim } from "../sim/sim";
 import { posOf, toWorld } from "../sim/space";
@@ -46,7 +46,7 @@ export class DebugView {
         this.line(toWorld(a.thing, shoulder(h.side)), g, "#ffffff");
         this.arrow(g, h.force, 1 / 900, "#ff5a4a"); // red: pull of the hand on you, 1 m is 900 N
       }
-      if (a.foothold) { this.cross(a.foothold.point, 0.1, "#ffa53d"); if (a.launch) this.arrow(p, a.launch, 2, "#ffa53d"); }
+      if (a.footing) { this.cross(toWorld(a.footing.thing, a.footing.local), 0.1, "#ffa53d"); this.arrow(p, pushLine(a), 2, "#ffa53d"); }
       for (const l of [a.tether, a.strap]) if (l) {
         const points = linePoints(l), color = l.tension > 1 ? "#ff5a4a" : "#4de1ff";
         points.forEach((q, i) => { if (i) this.line(points[i - 1], q, color); this.cross(q, 0.05, color); });
