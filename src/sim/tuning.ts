@@ -23,6 +23,10 @@ export const DEFAULTS = {
   kickCharge: 0.9, // time to full charge
   bootForce: 380, // how hard the boots hold on while you crouch
   legReach: 1.3, // middle of the body to the feet, legs straight
+  // climbing with the legs
+  climbForce: 380, // how hard the feet push and hook
+  climbStep: 0.16, // seconds between two steps
+  linger: 0.7, // a hand holds on this long while the other one is still on its way
   // rotation in open space
   turnAccel: 1.2,
   turnSpeed: 0.9, // your own effort never turns you faster than this

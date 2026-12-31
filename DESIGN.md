@@ -90,3 +90,14 @@ The user said: the mouse sometimes moves the camera and sometimes does not, whic
 - **Small things go on your back.** Grab one and it is clipped under the jet pack, with its real weight: you start and stop more slowly, and your legs and jets push through the middle of you both. C lets go, W and C throws. One thing at a time; a second one stays in the hand.
 - **It touches nothing on your back.** Catching on every tube would be real, and no fun.
 - **The wrench goes on to the next loose bolt** on the job while you hold the button, and your body stays braced while it works.
+
+## Sixth playtest: climbing like on a playground
+
+The user said: the camera is good and the weight on the back is fine, but moving is still clunky. It should be fun, not too easy, a little goofy. Sometimes it is hard to climb somewhere that looks easy to reach with legs, knees and hands.
+
+- **Measured first.** `tests/routes.ts` holds 21 routes over, under, around and up the trusses, climbed only by holding W and swapping hands.
+- **Legs climb too** (`src/sim/climb.ts`). While you hold on or reach, the feet look for something to stand on. They hook bars and small boxes, push off flat walls, and carry you past a stretched arm. Every push acts on both sides.
+- **What looks like a bar is one.** Thin braces used to be too smooth, although they looked the same as the tubes beside them. Lines and hooks still hold only on yellow.
+- **Hands take the hold that gets you furthest,** not the first one they meet. When nothing holds you, they take any hold in reach.
+- **Changing hands forgives.** A hand holds on for up to 0.7 seconds while the other one is on its way (0.12 when the knees have you). Open both, and you are off at once: that risk stays.
+- **W follows the surface.** Looking at a wall, W climbs up it. With a box in the way, you rise over it.

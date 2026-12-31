@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { HIP, shoulder, type Astronaut } from "../sim/astronaut";
 import { boltAt, wrenchHand } from "../sim/bolts";
 import { footNow, planted } from "../sim/boots";
+import { toeNow } from "../sim/climb";
 import { drawWrench } from "./gadgets";
 import { axisAngle, v3 } from "../sim/math";
 import { part, toWorld, type Space, type Thing } from "../sim/space";
@@ -121,10 +122,11 @@ export class Suit {
     this.lastVelocity.copy(v);
     const spin = V(a.thing.body.angvel()).applyQuaternion(back);
     this.feet.forEach((leg, i) => {
+      const toe = a.footing ? null : toeNow(a, i);
       const l = this.limbs[i], hip = new THREE.Vector3(leg.side * 0.115, HIP.y - 0.04, 0);
       const want = new THREE.Vector3(leg.side * 0.17, -1.09, 0.24 + leg.side * 0.05);
-      const boot = planted(a) ? footNow(a, i) : null, foot = a.footing ? V(toWorld(a.footing.thing, a.footing.local)).sub(pos).applyQuaternion(back) : boot ? V(boot).sub(pos).applyQuaternion(back) : null;
-      if (foot) want.copy(foot).add(boot ? V(a.boots.up).applyQuaternion(back).multiplyScalar(LEG.ankle + 0.02) : new THREE.Vector3(leg.side * 0.12, LEG.ankle, 0));
+      const boot = planted(a) ? footNow(a, i) : null, foot = a.footing ? V(toWorld(a.footing.thing, a.footing.local)).sub(pos).applyQuaternion(back) : boot ? V(boot).sub(pos).applyQuaternion(back) : toe ? V(toe).sub(pos).applyQuaternion(back) : null;
+      if (foot) want.copy(foot).add(boot ? V(a.boots.up).applyQuaternion(back).multiplyScalar(LEG.ankle + 0.02) : new THREE.Vector3(toe ? 0 : leg.side * 0.12, LEG.ankle, toe ? 0.06 : 0));
       const drag = new THREE.Vector3().crossVectors(spin, want).multiplyScalar(-0.045);
       leg.speed.addScaledVector(jolt, -0.6);
       const k = boot ? 1500 : foot ? 420 : 24, c = boot ? 74 : foot ? 34 : 4.6, step = Math.min(dt, 1 / 30);

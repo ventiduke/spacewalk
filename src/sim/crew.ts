@@ -2,6 +2,7 @@
 import { add, dot, len, mad, mul, norm, rotate, sub, v3, type Quat, type Vec } from "./math";
 import type { Line } from "./lines";
 import type { Bolt } from "./bolts";
+import type { Climb } from "./climb";
 import type { Load } from "./load";
 import type { RobotArm } from "./robot";
 import { posOf, toWorld, type Hit, type Part, type Space, type Thing } from "./space";
@@ -41,6 +42,7 @@ export interface Hand {
   relPrev: Vec; // the same one tick ago, for smooth drawing
   needsRelease: boolean; // open the hand before it can grip again
   stun: number;
+  linger: number; // seconds this hand still holds after I let go, because the other one has not got hold yet
   told: boolean; // already said that there is nothing to hold here
   slip: number; // 0 to 1: how far the fingers have slipped while the station is being shoved
   loose: number; // 1: just caught something fast, the arm is limp and you swing. Goes back to 0
@@ -97,6 +99,7 @@ export interface Astronaut {
   wrench: { out: boolean; bolt: Bolt | null; drive: number; slipped: boolean }; // drive: 1 tightens, -1 loosens
   arm: RobotArm | null; // the one I am driving
   latch: [boolean, boolean]; // hands that stay closed while I drive it
+  climb: Climb; // what the legs do while I climb
   load: Load | null; // clipped to my back
   tether: Line | null;
   strap: Line | null;
@@ -122,8 +125,10 @@ export const CARRY_LIMIT = 60; // kg: lighter things are carried, heavier ones a
 
 /** Loose things are small enough to take hold of anywhere, and so is a person. A cover that is screwed on counts as wall. */
 const small = (t: Thing) => t.owner >= 0 || (t.mass < CARRY_LIMIT && !t.boltedTo);
-/** A hand needs something to close around: a rail, a rung or a tube. Walls, boxes and hulls are too smooth. */
-export const graspable = (t: Thing, p: Part): boolean => !p.ghost && (!!p.handhold || !!p.bar || small(t));
+/** Anything that looks like a bar on a playground is one: rails, rungs, tubes and braces. */
+export const isBar = (t: Thing, p: Part): boolean => !p.ghost && !t.boltedTo && t.mass >= CARRY_LIMIT && t.owner < 0 && (!!p.handhold || !!p.bar || ((p.shape === "capsule" || p.shape === "cylinder") && p.size.x <= 0.08 && p.size.y > 0.3));
+/** A hand needs something to close around. Walls, boxes and hulls are too smooth. */
+export const graspable = (t: Thing, p: Part): boolean => !p.ghost && (!!p.handhold || small(t) || isBar(t, p));
 /** Tethers and the hook hold on to yellow, and to anything small. */
 export const takesLine = (t: Thing, p: Part): boolean => !p.ghost && (!!p.clip || small(t));
 

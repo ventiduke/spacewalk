@@ -30,6 +30,9 @@ export function createPanel(view: { shake: boolean; sensitivity: number; fov: nu
   add(more, "bodySwing", "Body swings on pulls", 0, 1, 0.05);
   add(more, "throwSpeed", "Throw speed (m/s)", 1, 20, 0.5);
   add(more, "bootForce", "Boot hold (N)", 0, 1500, 20);
+  add(more, "climbForce", "Legs help climbing (N)", 0, 1500, 20);
+  add(more, "climbStep", "Time for a step (s)", 0.05, 1, 0.01);
+  add(more, "linger", "Hand waits for the other (s)", 0, 2, 0.05);
   add(more, "wristTorque", "Wrist strength (Nm)", 0, 800, 10);
   add(more, "swingTime", "Swing after a catch (s)", 0.05, 4, 0.05);
   add(more, "tearSpin", "Spin after a miss", 0, 12, 0.1);

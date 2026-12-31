@@ -84,7 +84,7 @@ function climb(where: Vec, turnX: number, turnY: number, keys: { moveX?: number;
   return result;
 }
 test("hand over hand sideways along the ladder", () => {
-  const r = climb(v3(1.4, 0, 1.75), 0, 0, { moveX: 1 });
+  const r = climb(v3(1.4, 0, 1.75), 0, 0, { moveX: 1 }, 34, 4.7); // stops before the end of the truss, where you swing around the corner
   expect(r.moved.x).toBeGreaterThan(4);
   expect(r.caught).toBeGreaterThan(4);
   expect(r.spin).toBeLessThan(3);
@@ -118,11 +118,12 @@ test("a bare wall is too smooth to hold, and it says so once for each hand", () 
   expect(held(a)).toBe(false);
   expect(said.filter((s) => s.startsWith("Too smooth")).length).toBe(2);
 });
-test("a rail on that wall can be held, a thin brace or a box cannot", () => {
+test("anything on that wall that looks like a bar can be held, a box or a knob cannot", () => {
   const along = axisAngle(v3(0, 0, 1), Math.PI / 2);
   expect(held(wall([part("capsule", v3(0.035, 1.5), v3(0, 0, 0.12), "rail", { rot: along, handhold: true })]).a)).toBe(true);
   expect(held(wall([part("capsule", v3(0.05, 1.5), v3(0, 0, 0.12), "truss", { rot: along, bar: true })]).a)).toBe(true);
-  expect(held(wall([part("capsule", v3(0.025, 1.5), v3(0, 0, 0.12), "strut", { rot: along })]).a)).toBe(false);
+  expect(held(wall([part("capsule", v3(0.025, 1.5), v3(0, 0, 0.12), "strut", { rot: along })]).a)).toBe(true);
+  expect(held(wall([part("capsule", v3(0.025, 0.1), v3(0, 0, 0.12), "strut", { rot: along })]).a)).toBe(false);
   expect(held(wall([part("box", v3(0.5, 0.4, 0.2), v3(0, 0, 0.1), "locker")]).a)).toBe(false);
 });
 test("hands do not reach through a wall to a rail behind it", () => {

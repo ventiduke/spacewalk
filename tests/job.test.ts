@@ -84,7 +84,7 @@ test("few places take a line, and all of them are yellow", () => {
   const { sim } = yard();
   for (const t of sim.things.filter((t) => t.kind === "station")) for (const p of t.parts) {
     if (takesLine(t, p)) expect(["rail", "anchor"]).toContain(p.look);
-    if (graspable(t, p)) expect(["rail", "ladder", "truss"]).toContain(p.look);
+    if (graspable(t, p)) expect(["rail", "ladder", "truss", "strut"]).toContain(p.look);
     if (["rail", "anchor"].includes(p.look) && !p.ghost) expect(takesLine(t, p)).toBe(true); // and nothing yellow is a lie
   }
 });

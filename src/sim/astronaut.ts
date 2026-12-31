@@ -8,6 +8,7 @@ import { haulRope, moveHands, pushHands } from "./hands";
 import { pushWrench, useWrench } from "./bolts";
 import { ahead, moveBoots, planted, pushBoots, standing } from "./boots";
 import { moveJet, pushJet } from "./jet";
+import { hooked, moveClimb, noClimb, pushClimb } from "./climb";
 import { moveLoad, pushLoad } from "./load";
 import { lookAround, upFor } from "./look";
 import { crouchPlace, groupsFor, moveLegs, pushLegs } from "./legs";
@@ -27,7 +28,7 @@ export { lookAround, upFor } from "./look";
 
 const hand = (side: -1 | 1): Hand => ({
   side, state: "free", thing: null, local: v3(), carry: false, rope: null, offset: v3(), turn: quat(), goal: null,
-  rel: v3(side * 0.4, 0, -0.35), relPrev: v3(side * 0.4, 0, -0.35), needsRelease: false, stun: 0, told: false, slip: 0, loose: 0, force: v3(), stretch: 0,
+  rel: v3(side * 0.4, 0, -0.35), relPrev: v3(side * 0.4, 0, -0.35), needsRelease: false, stun: 0, linger: 0, told: false, slip: 0, loose: 0, force: v3(), stretch: 0,
 });
 
 export function createAstronaut(space: Space, index: number, name: string, pos: Vec, rot: Quat, limp = false): Astronaut {
@@ -51,7 +52,7 @@ export function createAstronaut(space: Space, index: number, name: string, pos: 
     charge: 0, footing: null, launch: null, shove: null, tuck: null, gun: { out: false, hook: null, charges: TUNING.hookCharges },
     jet: { fuel: 1, mode: "off", burst: 0, dir: v3(), push: v3(), gone: v3(), filling: false },
     boots: { on: false, feet: [null, null], step: null, up: v3(0, 1, 0), pull: null, rest: 0, stuck: false },
-    wrench: { out: false, bolt: null, drive: 0, slipped: false }, arm: null, latch: [false, false], load: null, tether: null, strap: null,
+    wrench: { out: false, bolt: null, drive: 0, slipped: false }, arm: null, latch: [false, false], climb: noClimb(), load: null, tether: null, strap: null,
     was: { tether: false, strap: false, kick: false, gun: false, trigger: false, jet: false, boots: false, wrench: false, arm: false, claw: false, drop: false },
   };
 }
@@ -99,6 +100,7 @@ export function control(a: Astronaut, input: Input, space: Space, dt: number, ev
   useWrench(a, input, space, events);
   const mine = own(a, input);
   moveHands(a, mine, space, dt, events);
+  moveClimb(a, mine, space, dt);
   moveLoad(a, input, space, dt, events);
   moveLegs(a, mine, space, dt, events);
   moveBoots(a, mine, space, dt, events);
@@ -120,7 +122,7 @@ function findPose(a: Astronaut, dt: number): Quat {
   else if (planted(a) || (a.boots.pull && !hanging(a))) {
     const up = a.boots.pull ? a.boots.pull.normal : a.boots.up, front = ahead(a, up);
     want = fromBasis(cross(front, up), up, mul(front, -1));
-  } else if (hanging(a) && a.off) {
+  } else if ((hanging(a) || hooked(a)) && a.off) {
     // Belly to the surface. The head goes where I look or climb, so along a truss I lie flat, and at a wall I stand up.
     const f = mul(a.off, -1);
     const head = add(add(lookDir(a), mul(rotate(a.view, UP), 0.8)), mul(a.intent, 0.7));
@@ -149,12 +151,13 @@ export function push(a: Astronaut, input: Input, space: Space, h: number, events
     }
     return;
   }
-  const stand = planted(a) ? standing(a) : null, anchored = !!hanging(a) || !!stand;
+  const stand = planted(a) ? standing(a) : null, anchored = !!hanging(a) || !!stand || hooked(a);
   pushJet(a, space, h);
   pushBoots(a, h);
   pushWrench(a, space, h, events);
   haulRope(a, space, h, events);
   pushHands(a, space, h, crouchPlace(a) ?? stand, events);
+  pushClimb(a, h);
   pushLegs(a, h);
   pushLoad(a, h);
   if (!anchored && !crouchPlace(a)) turnFreely(a, own(a, input), h);

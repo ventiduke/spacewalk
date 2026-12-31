@@ -5,7 +5,7 @@ Friendslop Space Walking game. For now: a sandbox to find out whether moving aro
 ```
 npm install
 npm run dev      # play it
-npm test         # 104 physics checks, no browser needed
+npm test         # 109 physics checks, no browser needed
 npm run build    # the version to publish, in dist/
 ```
 
@@ -13,7 +13,7 @@ npm run build    # the version to publish, in dist/
 
 A broken thruster keeps shoving the station. Fetch the new control unit from its rack on the other truss, carry it to the blue frame beside the thruster, and tighten its four bolts. A marker shows the way. After that the station is quiet. R starts again.
 
-**What holds what:** hands hold yellow rails, orange rungs, the tubes of a truss, and anything small. Walls, boxes and hulls are too smooth. Tethers and the hook hold only on yellow (rails and striped tether points) and on small things.
+**What holds what:** hands hold anything that looks like a bar (yellow rails, orange rungs, the tubes and braces of a truss) and anything small. Walls, boxes and hulls are too smooth. Tethers and the hook hold only on yellow (rails and striped tether points) and on small things.
 
 ## Controls
 
@@ -21,7 +21,7 @@ A broken thruster keeps shoving the station. Fetch the new control unit from its
 |---|---|
 | Mouse, Q / E | Look around, lean the view. The horizon stays level |
 | Left / right mouse button | Hold to grab with that hand. It draws you in. Small loose things are clipped to your back, so both hands stay free |
-| W A S D | While holding on: pull yourself that way. Keep it pressed and swap hands to climb. In open space: a weak turn |
+| W A S D | While holding on: pull yourself that way. Keep it pressed and swap hands to climb: your legs step along and push. Looking at a surface, W climbs up it. In open space: a weak turn |
 | C | Let go of what is on your back. With W: throw it. Beside the place it belongs, it goes there |
 | Space | Hold to hook your feet on and line up, let go to jump. With no feet on anything, nothing happens |
 | Shift | Jet pack. With W A S D: a short burst. Alone: it steadies you. Green N2 boxes refill it |

@@ -8,8 +8,10 @@ import {
   add, clamp, cross, dist, dot, len, limit, mad, mix, mul, norm, qconj, qmul, rotate, smoothstep, solve3, sub, toRotVec, unrotate, v3, type Vec,
 } from "./math";
 import { wrenchHand } from "./bolts";
+import { climbSpeed, hooked, shakeOff } from "./climb";
 import { canClip, clipOn } from "./load";
 import { planted } from "./boots";
+import { upFor } from "./look";
 import { linePoints, pathLength, pointOnLine, solveLine, type Line } from "./lines";
 import { comOf, invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Part, type RAPIER, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
@@ -26,13 +28,18 @@ export function moveHands(a: Astronaut, input: Input, space: Space, dt: number, 
   if (near) a.off = a.off ? norm(mix(a.off, near.normal, 1 - Math.exp(-dt / 0.18)), near.normal) : near.normal;
   else a.off = null;
   a.intent = along(rotate(a.view, move), near, p);
+  if (a.off && len(move) > 0.1) a.intent = onWall(a, move, a.off, a.intent);
 
   for (const h of a.hands) {
     h.relPrev = h.rel;
     h.stun = Math.max(0, h.stun - dt);
     h.loose = Math.max(0, h.loose - dt / TUNING.swingTime);
     const armed = h.side > 0 && (a.gun.out || a.wrench.out);
-    const closed = input.grip[h.side < 0 ? 0 : 1] && !armed;
+    const pressed = input.grip[h.side < 0 ? 0 : 1] && !armed, other = a.hands[h.side < 0 ? 1 : 0];
+    // Changing hands: hold on until the other one has got hold of something. Let go of both, and I am off.
+    const wait = !pressed && isHanging(h) && input.grip[h.side < 0 ? 1 : 0] && !(h.side < 0 && (a.gun.out || a.wrench.out)) && other.state !== "gripped" && !other.needsRelease && h.linger < (hooked(a) ? 0.12 : TUNING.linger); // the knees can take over
+    h.linger = wait ? h.linger + dt : 0;
+    const closed = pressed || wait;
     if (!closed) {
       if (h.state === "gripped" && h.carry && input.moveZ > 0) toss(a, h, events);
       release(h);
@@ -138,6 +145,16 @@ export function haulRope(a: Astronaut, space: Space, h: number, events: SimEvent
 
 const reachOf = () => TUNING.armReach + TUNING.grabRange;
 
+/** Holding on and looking at the surface, forward is up it, as on a climbing frame. Looking along it, forward is along. */
+function onWall(a: Astronaut, move: Vec, off: Vec, plain: Vec): Vec {
+  if (!a.hands.some(isHanging) && !a.climb.feet.some(Boolean)) return plain;
+  const look = lookDir(a), into = -dot(look, off);
+  if (into < 0.15) return plain;
+  const flat = (v: Vec) => mad(v, off, -dot(v, off)), under = dot(off, upFor(a)) < -0.6 ? -1 : 1; // below something, "up it" is the way I face
+  const front = norm(flat(mad(look, rotate(a.view, v3(0, 1, 0)), into * under))), side = norm(flat(rotate(a.view, v3(1))));
+  return limit(add(mul(front, -move.z), mul(side, move.x)), 1);
+}
+
 /** Going into a surface becomes sliding along it. */
 function along(dir: Vec, near: Hit | null, p: Vec): Vec {
   if (!near) return dir;
@@ -187,14 +204,30 @@ export function findGrip(a: Astronaut, h: Hand, space: Space): Hit | null {
   }
   if (!steering && ok(a.aim.hit) && free(a.aim.hit!.thing, a.aim.hit!.part)) return ok(space.nearest(a.aim.hit!.point, 0.16, easy)) ?? a.aim.hit;
   const dir = wish(a, h);
+  if (steering && a.off) { // climbing: of all the bars in reach, the one that gets me furthest
+    const go = norm(a.intent), across = norm(cross(go, a.off), rotate(a.view, v3(1))), seen = new Set<string>();
+    let best: Hit | null = null, most = -0.15; // never much behind my shoulder
+    for (const far of [1, 0.72, 0.42]) for (const [turn, deep] of [[0, 0.5], [0, 0.05], [0.55 * h.side, 0.45], [-0.55 * h.side, 0.45], [0, 1.1]]) {
+      const at = mad(s, norm(add(add(go, mul(across, turn)), mul(a.off, -deep))), reach * far);
+      const raw = space.nearest(at, 0.32, solid);
+      if (!raw) continue;
+      const key = `${raw.thing.id} ${Math.round(raw.point.x * 12)} ${Math.round(raw.point.y * 12)} ${Math.round(raw.point.z * 12)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const to = sub(raw.point, s), on = dot(to, go), beyond = taken ? dot(sub(raw.point, taken), go) : 1;
+      const score = on + (raw.part.handhold ? 0.2 : 0) - 0.25 * len(mad(to, go, -on)) + Math.min(0, beyond - 0.1);
+      if (score > most && ok(raw)) { best = raw; most = score; }
+    }
+    if (best) return best;
+  }
   for (const far of [0.95, 0.75, 0.55, 0.35]) {
     const at = mad(s, dir, reach * far);
     const hit = ok(space.nearest(at, 0.32, rail)) ?? ok(space.nearest(at, 0.26, solid));
     if (hit) return hit;
   }
-  // Otherwise whatever is closest on that side, and if I am not climbing anywhere, on any side.
+  // Otherwise whatever is closest on that side, and if nothing else holds me, on any side.
   const ahead = mad(s, dir, reach * 0.45);
-  return ok(space.nearest(ahead, reach, rail)) ?? ok(space.nearest(ahead, reach, solid)) ?? (steering && a.off ? null : ok(space.nearest(s, reach, solid)) ?? ok(space.nearest(s, reach, easy)));
+  return ok(space.nearest(ahead, reach, rail)) ?? ok(space.nearest(ahead, reach, solid)) ?? (steering && a.off && isHanging(other) ? null : ok(space.nearest(s, reach, solid)) ?? ok(space.nearest(s, reach, easy)));
 }
 
 export function release(h: Hand) {
@@ -269,7 +302,7 @@ export function pushHands(a: Astronaut, space: Space, h: number, hold: Vec | nul
     if (hd.slip >= 1) {
       hd.slip = 0;
       events.push({ type: "tear", who: a.index, at: toWorld(hd.thing!, hd.local), strength: 0.5, note: "One hand was not enough" });
-      release(hd); hd.needsRelease = true; hd.stun = TUNING.stunTime;
+      release(hd); hd.needsRelease = true; hd.stun = TUNING.stunTime; shakeOff(a, 1);
     }
     if (hd.state !== "gripped" || hd.rope) continue;
     const thing = hd.thing!, g = toWorld(thing, hd.local);
@@ -298,11 +331,10 @@ function hang(a: Astronaut, hd: Hand, thing: Thing, g: Vec, h: number, hold: Vec
   let want: Vec; // the speed I am after
   if (hold) want = limit(mul(sub(hold, p), 4), TUNING.armSpeed);
   else if (len(a.intent) > 0.05) {
-    want = mul(a.intent, TUNING.armSpeed);
+    want = climbSpeed(a, g);
     // An arm that is nearly straight cannot push me any further away.
     const s = sub(toWorld(me, shoulder(hd.side)), g), far = len(s);
     if (dot(s, want) > 0) want = mul(want, 1 - smoothstep(0.7, 1, far / TUNING.armReach));
-    if (a.off) want = mad(want, a.off, clamp((0.52 - dot(sub(p, g), a.off)) * 1.5, -0.4, 0.4)); // and keep level with the surface
   } else {
     // Nothing pressed: draw in to a bent arm, a little off the surface, and stay there.
     const side = unit(sub(p, g), a.off ?? v3(0, 0, 1));
