@@ -64,6 +64,10 @@ export function createPanel(view: { shake: boolean; sensitivity: number; fov: nu
   add(gadgets, "stepTime", "Time for a step (s)", 0.2, 1.2, 0.05);
   add(gadgets, "wrenchSpeed", "Wrench speed", 1, 20, 0.5);
   add(gadgets, "wrenchTorque", "Wrench strength (Nm)", 20, 400, 5);
+  const fault = gui.addFolder("More: faulty thruster");
+  add(fault, "faultSize", "Strength (0: repaired)", 0, 2, 0.05);
+  add(fault, "faultEvery", "Seconds between", 3, 60, 1);
+  add(fault, "gloveHold", "One hand holds (N)", 100, 1000, 10);
   const robot = gui.addFolder("More: robot arm").close();
   add(robot, "robotSpeed", "Hand speed (m/s)", 0.3, 8, 0.1);
   add(robot, "robotForce", "Motor strength (N)", 300, 20000, 100);

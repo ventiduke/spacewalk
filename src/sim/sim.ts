@@ -3,6 +3,7 @@
 import { control, createAstronaut, idle, moveView, push, type Astronaut, type Input, type SimEvent } from "./astronaut";
 import { pushPanels } from "./bolts";
 import { operate, pushArms } from "./robot";
+import { Fault } from "./fault";
 import { solveLine, type Line } from "./lines";
 import { len, mul, qconj, qmul, quat, sub, toRotVec, type Quat, type Vec } from "./math";
 import { posOf, rotOf, Space, type Thing } from "./space";
@@ -13,6 +14,8 @@ export const SUBSTEPS = 2; // physics steps per tick: more is steadier when ligh
 
 export class Sim {
   space = new Space();
+  fault: Fault;
+  constructor(seed = 1) { this.fault = new Fault(seed); }
   astronauts: Astronaut[] = [];
   tick = 0;
   /** What happened in the last tick, for sounds and effects. */
@@ -37,8 +40,10 @@ export class Sim {
     }
     const input = this.astronauts.map((a, i) => operate(a, inputs[i] ?? idle(), this.space, STEP, this.events));
     this.astronauts.forEach((a, i) => control(a, input[i], this.space, STEP, this.events));
+    this.fault.tick(STEP, this.events);
     const h = STEP / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) {
+      this.fault.push(this.space, h);
       this.keepStation(h);
       this.astronauts.forEach((a, i) => push(a, input[i], this.space, h, this.events));
       pushArms(this.space, h, this.events);
@@ -62,9 +67,9 @@ export class Sim {
     const w = 0.25 * TUNING.stationKeeping;
     for (const t of this.things) {
       if (!t.home) continue;
-      const v = t.body.linvel(), r = t.body.angvel();
+      const u = this.fault.vel, v = t.body.linvel(), r = t.body.angvel();
       const off = sub(t.home.pos, posOf(t)), turn = toRotVec(qmul(t.home.rot, qconj(rotOf(t))));
-      t.body.setLinvel({ x: v.x + (off.x * w * w - v.x * 2 * w) * h, y: v.y + (off.y * w * w - v.y * 2 * w) * h, z: v.z + (off.z * w * w - v.z * 2 * w) * h }, true);
+      t.body.setLinvel({ x: v.x + (off.x * w * w - (v.x - u.x) * 2 * w) * h, y: v.y + (off.y * w * w - (v.y - u.y) * 2 * w) * h, z: v.z + (off.z * w * w - (v.z - u.z) * 2 * w) * h }, true);
       const a = mul(turn, w * w * h);
       const keep = 1 - 2 * w * h;
       t.body.setAngvel({ x: r.x * keep + a.x, y: r.y * keep + a.y, z: r.z * keep + a.z }, true);

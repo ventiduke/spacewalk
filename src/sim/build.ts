@@ -1,5 +1,5 @@
 // Building blocks for structures: tubes, lattice beams, handrails, ladders and equipment boxes.
-import { axisAngle, between, dist, mad, mul, norm, sub, v3, type Vec } from "./math";
+import { add, axisAngle, between, dist, mad, mul, norm, quat, rotate, sub, v3, type Vec } from "./math";
 import { part, type Part, type Rail } from "./space";
 
 export const Y = v3(0, 1, 0);
@@ -64,6 +64,14 @@ export function wing(base: Vec, up: number, length: number, width: number, turn 
     for (const e of [-1, 1]) out.push(part("box", v3(0.07, length - 0.5, 0.075), at(x + (e * width) / 2, length / 2), "kapton", { rot, ghost: true }));
   }
   for (const y of [0.15, length - 0.15]) out.push(part("box", v3(width * 2 + 0.7, 0.2, 0.24), at(0, y), "casing", { rot }));
+  return out;
+}
+/** A steel walkway plate for magnetic boots, on short feet. `size.y` is its thickness, and +Y (turned by `rot`) is up. */
+export function deck(at: Vec, size: Vec, rot = quat()): Part[] {
+  const spot = (x: number, y: number, z: number) => add(at, rotate(rot, v3(x, y, z))), long = Math.max(1, Math.round(size.x / 1.6)), out: Part[] = [];
+  out.push(part("box", size, at, "deck", { rot, steel: true }));
+  for (const s of [-1, 1]) out.push(part("box", v3(size.x, size.y + 0.012, 0.05), spot(0, 0, s * (size.z / 2 - 0.025)), "ladder", { rot, ghost: true }));
+  for (let i = 0; i <= long; i++) out.push(part("box", v3(0.06, 0.05, size.z * 0.96), spot(-size.x / 2 + 0.08 + ((size.x - 0.16) * i) / long, -0.04, 0), "strut", { rot, ghost: true }));
   return out;
 }
 export const ALONG_X = axisAngle(v3(0, 0, 1), -Math.PI / 2), ALONG_Z = axisAngle(v3(1), Math.PI / 2);

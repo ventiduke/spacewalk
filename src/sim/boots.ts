@@ -1,28 +1,33 @@
 // Grav boots: magnets that hold you to the station. One foot at a time, slow and clunky, and a hard yank pulls you off.
 import { flatten, FORWARD, lookDir, UP, unit, type Astronaut, type Foot, type Input, type SimEvent } from "./crew";
 import { add, between, cross, dist, dot, fromRotVec, len, limit, mad, mix, mul, norm, qconj, qmul, rotate, solve3, sub, toRotVec, unrotate, v3, type Vec } from "./math";
-import { invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, type Hit, type Space, type Thing } from "./space";
+import { invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, type Hit, type Part, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
 
 export const STAND = 1.18; // middle of the body to the soles
 const APART = 0.14, SOLES = v3(0, -STAND, 0);
 /** How far ahead to step, and how far below: the second kind goes round corners. */
 const STRIDES = [[0.5, 0], [0.34, 0], [0.42, 0.35], [0.3, 0.3], [0.2, 0]];
-const magnetic = (t: Thing) => t.kind === "station" || t.mass > 1000;
+const heavy = (t: Thing) => t.kind === "station" || t.mass > 1000;
+/** Magnets only hold on to flat metal: walkway plates and bare metal boxes. Not to tubes, insulation or hulls. */
+const magnetic = (t: Thing, p: Part) => !!p.steel && heavy(t);
 
 export const footWorld = (f: Foot): Vec => toWorld(f.thing, f.local);
 export const planted = (a: Astronaut): boolean => a.boots.on && !a.footing && !a.shove && a.boots.feet.some((f) => f);
 
-const thin = (hit: Hit) => hit.part.shape !== "box" && hit.part.size.x < 0.12;
-/** A thin tube has no flat side: which way is up there is mostly how I already stand. */
-const offIt = (hit: Hit, up: Vec) => (thin(hit) ? norm(mix(up, hit.normal, 0.14), up) : hit.normal);
-const plant = (hit: Hit, up: Vec): Foot => ({ thing: hit.thing, local: toLocal(hit.thing, hit.point), normal: unrotate(rotOf(hit.thing), offIt(hit, up)) });
+const plant = (hit: Hit): Foot => ({ thing: hit.thing, local: toLocal(hit.thing, hit.point), normal: unrotate(rotOf(hit.thing), hit.normal) });
+/** Is this a face wide enough for a pair of boots, and not the edge of a plate? */
+function wide(hit: Hit): boolean {
+  const { x, y, z } = hit.part.size, n = unrotate(hit.part.rot, unrotate(rotOf(hit.thing), hit.normal)), side = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
+  const faces = [Math.min(y, z), Math.min(x, z), Math.min(x, y)], big = Math.max(...side), i = side.indexOf(big);
+  return faces[i] >= 0.4 && (big > 0.95 || Math.min(x, y, z) >= 0.4);
+}
 /** Is there room for my body above this spot, or would I stand inside a truss? */
-const roomy = (space: Space, at: Vec, up: Vec) => !space.nearest(mad(at, up, STAND - 0.1), 0.36, magnetic) && !space.nearest(mad(at, up, STAND + 0.45), 0.3, magnetic);
+const roomy = (space: Space, at: Vec, up: Vec) => !space.nearest(mad(at, up, STAND - 0.1), 0.36, heavy) && !space.nearest(mad(at, up, STAND + 0.45), 0.3, heavy);
 function find(space: Space, at: Vec, up: Vec, reach: number): Foot | null {
   // The foot comes down from above. If there is nothing below it, it feels around, which is how it gets round corners.
   for (const hit of [space.sweep(mad(at, up, 0.55), mul(up, -1), 0.06, 0.55 + reach * 0.5, magnetic), space.nearest(mad(at, up, 0.14), reach, magnetic)]) {
-    if (hit && dot(hit.normal, up) > -0.1 && roomy(space, hit.point, offIt(hit, up))) return plant(hit, up);
+    if (hit && dot(hit.normal, up) > -0.1 && wide(hit) && roomy(space, hit.point, hit.normal)) return plant(hit);
   }
   return null;
 }
@@ -51,14 +56,12 @@ export function moveBoots(a: Astronaut, input: Input, space: Space, dt: number, 
   if (!b.feet[0] && !b.feet[1]) {
     b.pull = b.rest > 0 ? null : space.nearest(toWorld(me, SOLES), TUNING.magnetRange, magnetic);
     if (!b.pull) return;
-    // On a lattice I stand the way I already float beside it, never inside.
-    b.pull.normal = thin(b.pull) ? unit(add(unit(sub(p, b.pull.point), b.pull.normal), mul(a.off ?? b.pull.normal, 0.8)), b.pull.normal) : b.pull.normal;
-    if (!roomy(space, b.pull.point, b.pull.normal)) { b.pull = null; return; }
+    if (!wide(b.pull) || !roomy(space, b.pull.point, b.pull.normal)) { b.pull = null; return; }
     const speed = len(sub(velAt(me, b.pull.point), velAt(b.pull.thing, b.pull.point)));
     if (dist(b.pull.point, toWorld(me, SOLES)) > 0.28 || speed > 4) return;
     const up = b.pull.normal, side = right(up);
     b.up = up;
-    b.feet = [-1, 1].map((s) => find(space, mad(b.pull!.point, side, s * APART), up, 0.3) ?? plant(b.pull!, up)) as [Foot, Foot];
+    b.feet = [-1, 1].map((s) => find(space, mad(b.pull!.point, side, s * APART), up, 0.3) ?? plant(b.pull!)) as [Foot, Foot];
     b.pull = null;
     events.push({ type: "step", who, at: p, strength: Math.min(1, 0.3 + speed / 4) });
     return;
@@ -95,7 +98,7 @@ export function moveBoots(a: Astronaut, input: Input, space: Space, dt: number, 
     b.stuck = false;
     return;
   }
-  if (!b.stuck) events.push({ type: "miss", who, at: p, strength: 0, note: "Nothing there to stand on" });
+  if (!b.stuck) events.push({ type: "miss", who, at: p, strength: 0, note: "No flat metal there to stand on" });
   b.stuck = true;
 }
 

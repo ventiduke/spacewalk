@@ -9,6 +9,7 @@ page.on("pageerror", (e) => { bad++; console.log("crashed:", e.message); });
 page.on("console", (m) => { if (m.type() === "error") { bad++; console.log(m.text()); } });
 await page.goto(process.argv[2] ?? "http://localhost:5179/");
 await page.waitForFunction(() => window.__game?.ready, null, { timeout: 30000 });
+await page.evaluate(() => { window.__game.tuning.faultSize = 0; }); // the faulty thruster has its own check at the end
 const me = () => page.evaluate(() => {
   const a = window.__game.sim.astronauts[0], v = a.thing.body.linvel(), p = a.thing.body.translation();
   return { rope: a.hands.map((h) => !!h.rope), tick: window.__game.sim.tick, hands: a.hands.map((h) => h.state), on: a.hands.map((h) => h.thing?.name), speed: +Math.hypot(v.x, v.y, v.z).toFixed(2), x: +p.x.toFixed(2), view: a.view, tether: a.tether?.length, strap: !!a.strap, charge: a.charge };
@@ -79,7 +80,8 @@ const tap = async (k, ms = 150) => { await page.keyboard.press(k); await wait(ms
 await page.keyboard.down("Shift"); await page.keyboard.down("d"); await wait(900); await page.keyboard.up("d"); await page.keyboard.up("Shift"); s = await me(); let g = await gadget();
 check("Shift and D: a burst of gas", s.speed > 0.8 && s.speed < 3 && g.fuel < 0.97, `${s.speed} m/s, ${Math.round(g.fuel * 100)}% left`);
 await page.keyboard.down("Shift"); await wait(1500); await page.keyboard.up("Shift"); s = await me(); check("Shift alone steadies you", s.speed < 0.15, `${s.speed} m/s`);
-await tap("r", 250); await tap("3", 1800); g = await gadget(); check("3: the boots stand on the truss", g.feet === 2);
+await tap("r", 250); await tap("3", 1500); check("3: no boots on open lattice", (await gadget()).feet === 0); await tap("3");
+await tap("r", 250); await page.evaluate(() => window.__game.sim.astronauts[0].thing.body.setTranslation({ x: 0, y: 2.3, z: 0.72 }, true)); await tap("3", 1800); g = await gadget(); check("3: the boots stand on a tread plate", g.feet === 2);
 const x1 = (await me()).x; await page.keyboard.down("d"); await wait(2600); await page.keyboard.up("d"); await wait(600); s = await me(); check("they walk", Math.abs(s.x - x1) > 1 && (await gadget()).feet === 2, `${x1} to ${s.x}`);
 await page.screenshot({ path: "shots/walking.png" });
 await tap("3"); check("3 again: off", (await gadget()).feet === 0);
@@ -95,6 +97,11 @@ await page.mouse.down({ button: "right" }); await wait(90); await page.mouse.up(
 await page.screenshot({ path: "shots/driving.png" });
 await tap("4"); check("4 again: leaves it", !(await gadget()).drives);
 await tap("r", 200);
+// --- the faulty thruster ---
+await page.evaluate(() => { window.__game.tuning.faultSize = 1; }); await tap("r", 250);
+const surge = async (right) => { await page.mouse.down({ button: "left" }); if (right) await page.mouse.down({ button: "right" }); await wait(900); await page.evaluate(() => window.__game.sim.fault.start(true, { x: 0, y: 0, z: 1 })); await wait(2950); if (right) await page.screenshot({ path: "shots/surge.png" }); await wait(1000); const h = (await me()).hands; await page.mouse.up({ button: "left" }); await page.mouse.up({ button: "right" }); await tap("r", 250); return h.filter((x) => x === "gripped").length; };
+check("a surge: one hand slips", (await surge(false)) === 0); check("a surge: both hands hold", (await surge(true)) === 2);
+await page.evaluate(() => { window.__game.tuning.faultSize = 0; });
 const frames = await page.evaluate(() => new Promise((done) => {
   const f = []; let last = performance.now(); const t0 = last;
   requestAnimationFrame(function go(now) { f.push(now - last); last = now; if (now - t0 < 5000) return requestAnimationFrame(go); f.sort((a, b) => a - b); done([0.5, 0.95, 0.99].map((q) => +f[Math.floor(f.length * q)].toFixed(1))); });

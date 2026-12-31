@@ -24,7 +24,7 @@ const SCENES = {
   earth: { cam: "earth" }, down: { cam: "down" }, out: { cam: "out" }, elbow: { near: [1.1, 0.25, 0.9], play: [[30, {}]] }, tool: { near: [1.5, 0.3, -0.7], play: [[1, { wrench: true }], [40, {}]] },
   suitclose: { near: [-0.35, 0.65, -0.95], play: [[30, {}]] }, limp: { near: [0.6, 0.6, 2.2], who: 1, play: [[60, {}]] },
   jet: { near: [1.6, 0.5, 1.9], play: [[20, {}], [14, { jet: true, moveZ: 1 }]] },
-  boots: { play: [[1, { boots: true }], [120, { lookY: 0.002 }], [130, { moveX: 1 }]] },
+  boots: { at: [-1, 2.3, 0.72], play: [[1, { boots: true }], [120, { lookY: 0.002 }], [130, { moveX: 1 }]] }, plates: { cam: "plates" }, surge: { surge: true, play: [[60, { grip: [true, true] }], [168, { grip: [true, true] }]] },
   wrench: { play: [[34, { moveX: -1, lookY: 0.012, lookX: -0.02, grip: [true, false] }], [40, { grip: [false, true], moveX: -1 }], [30, { grip: [true, false], moveX: -1 }], [1, { grip: [true, false], wrench: true }], [90, { grip: [true, true] }], [60, { grip: [true, true], moveX: -1 }]] },
   arm: { play: [[1, { arm: true }], [120, { moveX: -1, moveZ: 0.4 }]] }, armside: { own: true, play: [[1, { arm: true }], [60, { moveX: -1, lookX: 0.008 }]] }, robot: { cam: "robot" }, start2: { play: [[30, { lookX: 0.004 }]] },
   debug: { debug: true, play: [HOLD, [60, { grip: BOTH, kick: true }]] },
@@ -51,6 +51,8 @@ for (const [name, s] of Object.entries(SCENES)) {
     document.getElementById("hud").hidden = !!s.cam;
     window.__game.scene({ cam: s.cam ?? null, helmet: !!s.v, debug: !!s.debug, near: s.near ?? null, who: s.who ?? 0, own: !!s.own });
     const sim = window.__game.sim, seen = [];
+    if (s.at) sim.astronauts[0].thing.body.setTranslation({ x: s.at[0], y: s.at[1], z: s.at[2] }, true);
+    if (s.surge) sim.fault.start(true, { x: 0.3, y: -0.2, z: 0.93 });
     for (const [ticks, input] of s.play ?? [[60, {}]]) for (let i = 0; i < ticks; i++) {
       sim.step([{ ...IDLE, ...input }]);
       seen.push(...sim.events.map((e) => e.type));

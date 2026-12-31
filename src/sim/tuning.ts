@@ -11,6 +11,7 @@ export const DEFAULTS = {
   wristTorque: 150, // how hard one hand can turn you while holding on
   grabRange: 0.35, // how far past the arm a hand still finds a handhold
   tearStretch: 0.35, // how far the grip may be overstretched before it slips
+  gloveHold: 330, // newtons one hand can take while the station is being shoved. Two hands share it
   // catching
   cleanSpeed: 2.5, // below this, a clean grab
   catchSpeed: 5.5, // above this, the hand is torn off
@@ -58,6 +59,9 @@ export const DEFAULTS = {
   robotSpeed: 2,
   robotForce: 2200, // newtons at the hand,
   robotGrip: 4000,
+  // the station's faulty thruster
+  faultSize: 1, // 0: it is repaired
+  faultEvery: 11, // seconds of rest between shoves. Every third is a big one
   // world
   bounce: 0.25,
   stationKeeping: 1, // 1: the station slowly returns to its place. 0: it drifts off when pushed

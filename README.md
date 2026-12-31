@@ -5,7 +5,7 @@ Friendslop Space Walking game. For now: a sandbox to find out whether moving aro
 ```
 npm install
 npm run dev      # play it
-npm test         # 74 physics checks, no browser needed
+npm test         # 81 physics checks, no browser needed
 npm run build    # the version to publish, in dist/
 ```
 
@@ -21,7 +21,7 @@ npm run build    # the version to publish, in dist/
 | Shift | Jet pack. With W A S D: a short burst. Alone: it steadies you. Green N2 boxes refill it |
 | 1 or G | Take out or put away the grapple gun. Its line is clipped to your harness |
 | 2 | Wrench. Hold the right button at a bolt, then A loosens and D tightens. Brace yourself first |
-| 3 | Grav boots on or off. W A S D walks, Space jumps off |
+| 3 | Grav boots on or off. W A S D walks, Space jumps off. They only hold on to flat metal: tread plates and bare metal boxes |
 | 4 | Drive the robot arm, or leave it. W A S D, Q and E move its hand, the mouse points it, the right button works the claw, the wheel turns it, V changes the view |
 | Right button, gun out | Fire. Again: let go of the line |
 | Wheel up or X, wheel down | Reel the line in, let it out |
@@ -31,6 +31,8 @@ npm run build    # the version to publish, in dist/
 | Left and right button on your own line | Pull yourself along it, hand over hand. Something heavy: you go to it. Something light: it comes to you |
 | R | Start again |
 | Esc | Pause, and use the sliders |
+
+The station has a faulty thruster. Small jolts come without warning: keep one hand on something. When the red lamps flash, a big one follows: use both hands, your boots or the strap. The sliders under "faulty thruster" change it or switch it off.
 
 The small rings show what each hand would grab. The brackets around the middle of the screen are your hands. White: nothing in reach. Green: a clean grab. Yellow: you will swing. Red: too fast, you will lose your grip. Orange: the gun is loaded.
 
@@ -42,6 +44,7 @@ The small rings show what each hand would grab. The brackets around the middle o
 | `src/sim/tuning.ts` | Every number that affects feel |
 | `src/sim/hands.ts`, `legs.ts`, `gun.ts`, `clips.ts` | What each of them does |
 | `src/sim/jet.ts`, `boots.ts`, `bolts.ts`, `robot.ts` | Jet pack, grav boots, wrench with bolts, robot arm |
+| `src/sim/fault.ts` | The faulty thruster that shoves the station |
 | `src/sim/crew.ts`, `astronaut.ts` | What an astronaut is, and how the body turns. The player and Dave use the same code |
 | `src/sim/lines.ts` | Tether and strap |
 | `src/sim/level.ts`, `station.ts`, `build.ts` | The yard, the big station, and the building blocks for both |

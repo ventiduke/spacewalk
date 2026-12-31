@@ -18,6 +18,7 @@ export interface Part {
   look: string; // the material the drawing code should use
   handhold?: boolean; // rails and rungs: hands find these more easily
   ghost?: boolean; // drawn, but nothing collides with it
+  steel?: boolean; // flat metal that magnetic boots hold on to
   unseen?: boolean; // solid, but not drawn: something finer is drawn in its place
 }
 export const part = (shape: Part["shape"], size: Vec, pos: Vec, look: string, extra: Partial<Part> = {}): Part =>
@@ -60,6 +61,8 @@ export class Space {
   things: Thing[] = [];
   panels: Panel[] = [];
   arms: RobotArm[] = [];
+  /** How hard the whole station is being shoved right now (m/s²), by its faulty thruster. */
+  shove: Vec = v3();
   supplies: { thing: Thing; local: Vec }[] = []; // where a jet pack fills up
   private owners = new Map<number, { thing: Thing; part: Part }>();
 

@@ -1,6 +1,6 @@
 // The test yard: two trusses, a station module, loose things of four weights, and a coworker who is no help at all.
 import { createRng } from "../rng";
-import { handrail, ladder, locker, post, truss, tube, wing } from "./build";
+import { deck, handrail, ladder, locker, post, truss, tube, wing } from "./build";
 import { add, axisAngle, mad, norm, quat, rotate, v3, type Quat, type Vec } from "./math";
 import { Sim } from "./sim";
 import { part, type Part } from "./space";
@@ -35,8 +35,11 @@ function cabinet(at: Vec, rot: Quat = quat()): Part[] {
   return [box(1.1, 0.03, 0.8, 0, -0.165, 0), box(0.04, 0.34, 0.8, -0.53, 0, 0), box(0.04, 0.34, 0.8, 0.53, 0, 0), box(1.02, 0.34, 0.04, 0, 0, -0.38), box(1.02, 0.34, 0.04, 0, 0, 0.38)];
 }
 
+/** The faulty thrusters, on top of truss A near both ends. */
+const THRUSTERS = [v3(7.4, 1.06, 0.62), v3(-3.6, 1.06, -0.62)];
+
 export function createYard(seed: number): Sim {
-  const sim = new Sim(), random = createRng(seed);
+  const sim = new Sim(seed), random = createRng(seed);
   const wobble = (size: number) => v3((random() * 2 - 1) * size, (random() * 2 - 1) * size, (random() * 2 - 1) * size);
 
   sim.addAstronaut("You", v3(1.6, 1.62, -0.75), axisAngle(v3(1), -0.12));
@@ -58,6 +61,8 @@ export function createYard(seed: number): Sim {
   const a = sim.space.add({
     name: "Truss A", kind: "station", mass: 60000, keepStation: true, bounce: 0.2, rails: [main.rail, ring.rail, ...hullRails.map((r) => r.rail)],
     parts: [
+      ...THRUSTERS.flatMap((p) => [part("box", v3(0.34, 0.3, 0.34), p, "casing"), part("cylinder", v3(0.12, 0.12), v3(p.x, 0.88, p.z), "dark")]),
+      ...deck(v3(1.7, 0.905, 0.72), v3(8, 0.045, 1.1)), ...deck(v3(-5.9, 0.905, -0.72), v3(3.2, 0.045, 1.1)),
       ...cabinet(v3(-1.1, 0.96, -0.95)), part("box", v3(0.5, 0.42, 0.42), v3(-2.9, 1.03, 0.62), "supply"), part("cylinder", v3(0.42, 0.3), v3(6.6, 0.95, -0.75), "casing"),
       ...truss(16, 0.8, 10), ...main.parts, ...ring.parts, ...ladder(1, 7.2, 1.02, 0.8),
       ...hullRails.flatMap((r) => r.parts), ...hullPosts, ...knobs, ...mast,
@@ -81,7 +86,7 @@ export function createYard(seed: number): Sim {
     pos: v3(0.5, 1, -15), rot: axisAngle(v3(0, 0, 1), Math.PI / 2),
     parts: [
       ...cabinet(v3(3.7, -0.62, 0.92), axisAngle(v3(1), Math.PI / 2)), part("box", v3(0.5, 0.42, 0.42), v3(0.3, 0.72, 0.85), "supply"),
-      ...truss(14, 0.7, 9), ...pole.parts,
+      ...truss(14, 0.7, 9), ...pole.parts, ...deck(v3(-2.7, -0.805, 0), v3(5.6, 0.045, 1.1), axisAngle(v3(1), Math.PI)),
       ...locker(v3(-2, 0.95, 0), v3(1, 0.45, 0.8), v3(0, 1, 0)), ...locker(v3(1.6, -0.95, 0), v3(1.2, 0.45, 0.7), v3(0, -1, 0)), ...ladder(-6, 6, 0.92, 0.7),
       ...[-6, -3, 0, 3, 6].flatMap((x) => [post(v3(x, 0, -1), v3(x, 0.7, -0.7)), post(v3(x, 0, -1), v3(x, -0.7, -0.7))]),
       ...[1].flatMap((s) => [
@@ -98,6 +103,7 @@ export function createYard(seed: number): Sim {
   addPanel(sim.space, b, v3(3.7, -0.62, 1.11), axisAngle(v3(1), Math.PI / 2), 1.1, 0.8);
   sim.space.add({ ...LOOSE.duck, pos: v3(-1.1, 0.945, -0.86), rot: axisAngle(v3(1), -Math.PI / 2) });
   sim.space.supplies.push({ thing: a, local: v3(-2.9, 1.03, 0.62) }, { thing: b, local: v3(0.3, 0.72, 0.85) });
+  sim.fault.nozzles.push(...THRUSTERS.map((local) => ({ thing: a, local })));
   addRobotArm(sim.space, a, v3(6.6, 1.25, -0.75), v3(8.6, 4.9, -3.6));
 
 
@@ -114,7 +120,7 @@ export function createYard(seed: number): Sim {
   loose("pipe", 5.6, 0.4, -3.6);
   loose("drum", -5.2, 2.2, 1.7);
   loose("drum", 1.8, 4.6, -9.5);
-  loose("battery", 3.9, 2.5, 1.9);
+  loose("battery", 3.9, 1.6, 4.6);
   loose("battery", -4.4, 2.6, -1.8);
   loose("battery", 3, -1.5, -13);
   loose("tank", 6.8, 1.5, -7);

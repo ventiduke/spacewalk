@@ -102,6 +102,14 @@ export const LOOKS: Record<string, THREE.MeshStandardMaterial> = {
   window: flat("#1a1712", 0.15, 0, { emissive: "#ffc98a", emissiveIntensity: 1.5 }), glass: flat("#10161d", 0.06, 0.6),
   gunmetal: metal("#4d5259", 0.36, 0.8),
   duck: flat("#f0be1c", 0.33), beak: flat("#e8691a", 0.5), thermos: flat("#2c7f62", 0.25, 0.6),
+  deck: made((() => { // steel tread plate
+    const s = new Surface(512, 512, "#6d7278");
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const cx = (x + 0.5) / 8, cy = (y + 0.5) / 8, w = (x + y) % 2 ? 0.032 : -0.032;
+      s.path([[cx - w - 0.012, cy - 0.032], [cx - w + 0.012, cy - 0.032], [cx + w + 0.012, cy + 0.032], [cx + w - 0.012, cy + 0.032]], 0.004, "#a9aeb3", 0.9, true);
+    }
+    return s;
+  })(), { bump: 2.4, dirt: worn(0.35), rough: chipped(0.42), metal: () => 0.55 }),
   panel: made((() => {
     const s = new Surface(512, 512, "#d6d4cb");
     s.path([[0.035, 0.035], [0.965, 0.035], [0.965, 0.965], [0.035, 0.965]], 0.012, "#a9641f", 0.3, true);
@@ -129,6 +137,6 @@ LOOKS.ring = LOOKS.quilt;
 
 /** How many metres one picture of the surface covers. Looks that are not listed are stretched once over each part. */
 export const TILE: Record<string, number> = {
-  truss: 1, strut: 1, casing: 1.5, band: 1, rail: 1, ladder: 1, dark: 1, hatch: 1.5, trussbox: 3, lattice: 0.34, locker: 0.9, quilt: 3.4, ring: 3.4, radiator: 1.8, foil: 0.8,
+  truss: 1, strut: 1, casing: 1.5, band: 1, rail: 1, ladder: 1, dark: 1, hatch: 1.5, trussbox: 3, lattice: 0.34, deck: 0.8, locker: 0.9, quilt: 3.4, ring: 3.4, radiator: 1.8, foil: 0.8,
   module: 3.4, alu: 3.4, shell: 3, solar: 1.05, bluesolar: 1.2, darkpanel: 2, gunmetal: 1,
 };

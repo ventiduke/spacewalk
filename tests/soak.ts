@@ -2,11 +2,13 @@ import { expect, test } from "vitest";
 import { createYard } from "../src/sim/level";
 import { axisAngle, len } from "../src/sim/math";
 import { posOf, rotOf } from "../src/sim/space";
+import { TUNING } from "../src/sim/tuning";
 import { createRng } from "../src/rng";
 import { curious } from "./helpers";
 
 /** Minutes of nonsense, with a second astronaut at it too. Nothing may break or fly off at silly speeds. */
-export const soak = (seed: number) => test(`three minutes of random input, seed ${seed}`, { timeout: 60_000 }, () => {
+export const soak = (seed: number, fault = false) => test(`three minutes of random input, seed ${seed}${fault ? ", with the faulty thruster" : ""}`, { timeout: 60_000 }, () => {
+  if (fault) TUNING.stationKeeping = TUNING.faultSize = 1;
   const sim = createYard(seed), one = curious(sim, 0, createRng(seed)), two = curious(sim, 2, createRng(seed + 1));
   sim.addAstronaut("Second", { x: 1, y: 2.4, z: -1.4 });
   const random = createRng(seed + 2), lonely = [0, 0, 0];

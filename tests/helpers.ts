@@ -6,7 +6,7 @@ import { Sim } from "../src/sim/sim";
 import { DEFAULTS, TUNING } from "../src/sim/tuning";
 
 /** Each test gets the real tuning, with the station's own thrusters off so nothing pushes from outside. */
-export const setup = () => beforeAll(async () => { await initPhysics(); Object.assign(TUNING, DEFAULTS, { stationKeeping: 0 }); });
+export const setup = () => beforeAll(async () => { await initPhysics(); Object.assign(TUNING, DEFAULTS, { stationKeeping: 0, faultSize: 0 }); });
 
 export const box = (sim: Sim, mass: number, pos: Vec, size = 1, vel = v3()): Thing =>
   sim.space.add({ name: `${mass} kg`, mass, pos, vel, parts: [part("box", v3(size, size, size), v3(), "test")] });

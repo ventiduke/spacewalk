@@ -24,7 +24,7 @@ export { pushLine } from "./legs";
 
 const hand = (side: -1 | 1): Hand => ({
   side, state: "free", thing: null, local: v3(), carry: false, rope: null, offset: v3(), turn: quat(), goal: null,
-  rel: v3(side * 0.4, 0, -0.35), relPrev: v3(side * 0.4, 0, -0.35), needsRelease: false, stun: 0, loose: 0, force: v3(), stretch: 0,
+  rel: v3(side * 0.4, 0, -0.35), relPrev: v3(side * 0.4, 0, -0.35), needsRelease: false, stun: 0, slip: 0, loose: 0, force: v3(), stretch: 0,
 });
 
 export function createAstronaut(space: Space, index: number, name: string, pos: Vec, rot: Quat, limp = false): Astronaut {
@@ -148,7 +148,7 @@ export function push(a: Astronaut, input: Input, space: Space, h: number, events
   pushBoots(a, h);
   pushWrench(a, space, h, events);
   haulRope(a, space, h, events);
-  pushHands(a, h, crouchPlace(a) ?? stand, events);
+  pushHands(a, space, h, crouchPlace(a) ?? stand, events);
   pushLegs(a, h);
   if (!anchored && !crouchPlace(a)) turnFreely(a, own(a, input), h);
 }

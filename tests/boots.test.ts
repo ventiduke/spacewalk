@@ -10,7 +10,7 @@ setup();
 /** A big flat deck with its top at 0, and someone floating above it. */
 function deck(high = 1.7, size = 8) {
   const sim = new Sim(), a = sim.addAstronaut("a", v3(0, high, 0));
-  const d = sim.space.add({ name: "deck", kind: "station", mass: 60000, pos: v3(0, -1, 0), parts: [part("box", v3(size, 2, size), v3(), "test")] });
+  const d = sim.space.add({ name: "deck", kind: "station", mass: 60000, pos: v3(0, -1, 0), parts: [part("box", v3(size, 2, size), v3(), "test", { steel: true })] });
   ready(sim);
   return { sim, a, d };
 }
@@ -58,14 +58,27 @@ test("jumping lets go of the deck", () => {
   expect(a.thing.body.linvel().y).toBeGreaterThan(2);
   expect(planted(a)).toBe(false);
 });
-test("they work on the open lattice of the truss too", () => {
+test("they hold on the tread plates of the truss, and stop where those end", () => {
   const sim = createYard(1), a = sim.astronauts[0];
   a.view = axisAngle(v3(0, 1, 0), -Math.PI / 2); // along the truss
-  a.thing.body.setTranslation(v3(2.2, 2.4, 0), true); a.thing.body.setRotation(a.view, true); a.thing.body.setLinvel(v3(), true);
+  a.thing.body.setTranslation(v3(0, 2.5, 0.72), true); a.thing.body.setRotation(a.view, true); a.thing.body.setLinvel(v3(), true);
   on(sim);
   expect(planted(a)).toBe(true);
-  const x = a.thing.body.translation().x;
-  run(sim, 300, press({ moveZ: 1 }));
-  expect(a.thing.body.translation().x - x).toBeGreaterThan(1.5);
-  expect(dot(rotate(rotOf(a.thing), v3(0, 1, 0)), a.boots.up)).toBeGreaterThan(0.7);
+  run(sim, 240, press({ moveZ: 1 }));
+  expect(a.thing.body.translation().x).toBeGreaterThan(1.5);
+  expect(dot(rotate(rotOf(a.thing), v3(0, 1, 0)), a.boots.up)).toBeGreaterThan(0.9);
+  run(sim, 900, press({ moveZ: 1 }));
+  expect(planted(a)).toBe(true);
+  expect(a.thing.body.translation().x).toBeLessThan(6);
+});
+test("they do not hold on to tubes, round hulls or insulation", () => {
+  const along = axisAngle(v3(0, 0, 1), Math.PI / 2);
+  for (const p of [part("capsule", v3(0.07, 6), v3(), "truss", { rot: along }), part("cylinder", v3(2, 6), v3(0, -2, 0), "module", { rot: along }), part("box", v3(4, 1, 4), v3(0, -0.5, 0), "locker")]) {
+    const sim = new Sim(), a = sim.addAstronaut("a", v3(0, 1.4, 0));
+    sim.space.add({ name: "wall", kind: "station", mass: 60000, parts: [p] }); ready(sim);
+    let stood = false;
+    run(sim, 1, press({ boots: true })); run(sim, 120, idle(), () => { stood ||= planted(a); });
+    expect(stood).toBe(false);
+    expect(speed(a.thing)).toBeLessThan(0.01); // not even pulled
+  }
 });

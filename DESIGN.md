@@ -57,3 +57,14 @@ The user said: it feels better; you should be able to grab the tether and pull y
 - **Earth:** clouds in towers and wisps with shadows, coasts, shallow water, mountains and sun glint. All calculated in the graphics card. It is drawn last, so hidden parts cost nothing.
 - **Light:** the glare around the sun is part of the sky. A camera glow over the whole picture was tried and taken out: it doubled the time per frame.
 - **Suit:** pads only on the outside of elbows and front of knees, and jet nozzles on the pack.
+
+## Third playtest
+
+The user said: looking good; the boots should only work on flat metal; keeping a hand on a rail and alternating hands is fun, but nothing makes it the best way to play, because letting go costs nothing. Ideas: more drift or solar wind, or a station that turns or moves suddenly.
+
+- **Grav boots** hold on to flat metal only: tread plates on both trusses and the bare metal boxes of the big station. Not to tubes, insulation or hulls, and not to the thin edge of a plate.
+- **A faulty thruster instead of solar wind.** Real solar wind is far too weak to feel, so it would be an invisible hand. When the station itself is shoved, nobody is pushed: whoever is not attached stays behind. It also gives the crew something to repair later.
+- **Jolts** come without warning, about every 15 seconds. The station moves about 2 m. One hand is enough, no hand leaves you behind.
+- **Surges** are every third shove, after 2.6 seconds of flashing lamps. The station moves about 4 m. It takes two hands, or planted boots. With one hand you slip, but you can catch the rail again if you are quick. The strap still catches you.
+- All parts of the station move alike, so the gaps stay. Shoves lean back towards the start, so loose things are not lost for good.
+- **The one rule that is not pure physics:** a single hand holds at most 330 N during a shove. Catching and climbing are not affected.

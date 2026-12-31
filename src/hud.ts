@@ -20,7 +20,10 @@ export class Hud {
   reach: (Hand["goal"])[] = [null, null];
   private wait = 0; private noteLeft = 0; private flashNow = 0;
 
-  note(text: string) { this.noteBox.textContent = text; this.noteLeft = Math.max(1.4, text.length * 0.055); }
+  note(text: string, alarm = false) {
+    if (!alarm && this.noteBox.className === "alarm" && this.noteLeft > 0) return; // nothing talks over an alarm
+    this.noteBox.textContent = text; this.noteBox.className = alarm ? "alarm" : ""; this.noteLeft = alarm ? 2.8 : Math.max(1.4, text.length * 0.055);
+  }
   flash(strength: number) { this.flashNow = Math.max(this.flashNow, strength); }
 
   private row(name: string, value: string) {
@@ -84,7 +87,7 @@ export class Hud {
     const text: string[] = [];
     if (a.arm) text.push("Robot arm: W A S D, Q and E move the hand, the mouse points it", `Right button ${a.arm.closed ? "opens" : "closes"} the claw, wheel turns it, V changes the view, 4 leaves`, `Motors ${Math.round(Math.min(1, a.arm.load) * 100)}%${a.arm.held ? `, holding ${a.arm.held.thing.name}, ${kg(a.arm.held.thing.mass)}` : ""}`);
     if (a.wrench.out) { const b = a.wrench.bolt; text.push(b ? `Wrench: A loosens, D tightens. Bolt ${Math.round((b.angle / TURNS) * 100)}% tight` : "Wrench: hold the right button at a bolt"); }
-    if (a.boots.on) text.push(planted(a) ? "Grav boots: W A S D walks, Space jumps off" : "Grav boots: on, nothing under them");
+    if (a.boots.on) text.push(planted(a) ? "Grav boots: W A S D walks, Space jumps off" : "Grav boots: on, but no flat metal under them. Look for tread plates");
     if (a.gun.out) text.push(a.tether ? "Grapple gun: right button lets go of the line" : a.gun.hook ? "Grapple gun: hook on its way" : "Grapple gun: right button fires");
     if (a.tether) text.push(`Tether to ${a.tether.b.thing.name}: ${a.tether.length.toFixed(1)} m${a.tether.tension > 20 ? `, pulling ${Math.round(a.tether.tension / 10) * 10} N` : ", slack"}`);
     if (a.strap) text.push(`Strap on ${a.strap.b.thing.name}`);

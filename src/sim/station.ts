@@ -36,7 +36,7 @@ export function addStation(sim: Sim) {
   // The long truss: closed boxes with equipment, joined by open lattice.
   for (const [from, to] of [[-6, 6], [9, 17], [-17, -9], [19.5, 28], [-28, -19.5]]) {
     const l = to - from, x = (from + to) / 2;
-    put(part("box", v3(l, 1.5, 1.4), v3(x, 0, 0), "trussbox"));
+    put(part("box", v3(l, 1.5, 1.4), v3(x, 0, 0), "trussbox", { steel: true }));
     for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put(tube(v3(from, y * 0.95, z * 0.9), v3(to, y * 0.95, z * 0.9), 0.07, "truss"));
     for (let i = 0, n = Math.round(l / 2); i <= n; i++) for (const z of [-0.9, 0.9]) put(post(v3(from + (l * i) / n, -0.95, z), v3(from + (l * i) / n, 0.95, z)));
     for (let i = 0, n = Math.floor(l / 2.6); i < n; i++) {

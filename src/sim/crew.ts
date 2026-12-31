@@ -39,6 +39,7 @@ export interface Hand {
   relPrev: Vec; // the same one tick ago, for smooth drawing
   needsRelease: boolean; // open the hand before it can grip again
   stun: number;
+  slip: number; // 0 to 1: how far the fingers have slipped while the station is being shoved
   loose: number; // 1: just caught something fast, the arm is limp and you swing. Goes back to 0
   force: Vec; // for the debug view, newtons on the astronaut
   stretch: number;
@@ -99,7 +100,8 @@ export interface Astronaut {
 }
 
 export type SimEvent = {
-  type: "catch" | "tear" | "kick" | "clip" | "unclip" | "miss" | "bonk" | "throw" | "fire" | "hook" | "jet" | "step" | "bolt"; who: number; at: Vec; strength: number; note?: string;
+  type: "catch" | "tear" | "kick" | "clip" | "unclip" | "miss" | "bonk" | "throw" | "fire" | "hook" | "jet" | "step" | "bolt" | "alarm" | "shove"; who: number; // -1: nobody, the station itself
+  at: Vec; strength: number; note?: string;
 };
 
 export const EYE = v3(0, 0.6, -0.06);

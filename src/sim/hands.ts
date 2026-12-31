@@ -8,6 +8,7 @@ import {
   add, clamp, cross, dist, dot, len, limit, mad, mix, mul, norm, qconj, qmul, rotate, smoothstep, solve3, sub, toRotVec, unrotate, v3, type Vec,
 } from "./math";
 import { wrenchHand } from "./bolts";
+import { planted } from "./boots";
 import { linePoints, pathLength, pointOnLine, solveLine, type Line } from "./lines";
 import { comOf, invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Part, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
@@ -246,9 +247,17 @@ function toss(a: Astronaut, h: Hand, events: SimEvent[]) {
 // --- several times per tick: the actual pushing ---
 
 /** `hold` is where the legs want my body while I crouch, if they do. */
-export function pushHands(a: Astronaut, h: number, hold: Vec | null, events: SimEvent[]) {
-  const me = a.thing;
+export function pushHands(a: Astronaut, space: Space, h: number, hold: Vec | null, events: SimEvent[]) {
+  const me = a.thing, onIt = (hd: Hand) => isHanging(hd) && hd.thing!.kind === "station";
+  // The station jerks away under me: everything that holds me to it shares my weight.
+  const holds = a.hands.filter(onIt).length + (planted(a) ? 2 : 0) + (a.footing ? 1 : 0), load = (me.mass * len(space.shove)) / Math.max(1, holds);
   for (const hd of a.hands) {
+    hd.slip = onIt(hd) && load > TUNING.gloveHold ? hd.slip + h / 0.2 : Math.max(0, hd.slip - h);
+    if (hd.slip >= 1) {
+      hd.slip = 0;
+      events.push({ type: "tear", who: a.index, at: toWorld(hd.thing!, hd.local), strength: 0.5, note: "One hand was not enough" });
+      release(hd); hd.needsRelease = true; hd.stun = TUNING.stunTime;
+    }
     if (hd.state !== "gripped" || hd.rope) continue;
     const thing = hd.thing!, g = toWorld(thing, hd.local);
     let force = isHanging(hd) ? hang(a, hd, thing, g, h, hold) : carry(a, hd, thing, g, h);

@@ -5,7 +5,7 @@ import { DebugView } from "./draw/debug";
 import { Rope } from "./draw/ropes";
 import { painted } from "./draw/paint";
 import { createSky, SUN } from "./draw/sky";
-import { drawBolts, drawClaw, Gas } from "./draw/gadgets";
+import { drawBolts, drawClaw, drawThruster, Gas } from "./draw/gadgets";
 import { NOZZLES, Q, Suit, V } from "./draw/suit";
 import { VISOR } from "./draw/suitparts";
 import { drawParts, place } from "./draw/things";
@@ -19,6 +19,7 @@ import { createRng } from "./rng";
 import { type Line } from "./sim/lines";
 import { createYard } from "./sim/level";
 import { PLANE } from "./sim/station";
+import { TUNING } from "./sim/tuning";
 import { STEP, type Sim } from "./sim/sim";
 import { initPhysics, toWorld, type Thing } from "./sim/space";
 
@@ -99,8 +100,8 @@ const wardrobe = SUITS.map((parts) => new Suit(parts)), plane = SPACEPLANE; // m
 let world = new THREE.Group();
 let firingRope: Rope | null = null;
 let moving: ((dt: number) => void)[] = []; // bolts and claws
-const gas = new Gas();
-scene.add(gas.points);
+const gas = new Gas(), exhaust = new Gas(700, 2.6);
+scene.add(gas.points, exhaust.points);
 const ropes = new Map<Line, { rope: Rope; clip: THREE.Mesh }>();
 scene.add(world);
 
@@ -136,6 +137,7 @@ function restart() {
   const on = (thing: Thing, g: THREE.Object3D) => drawings.find((d) => d.thing === thing)!.object.add(g);
   for (const p of sim.space.panels) { const b = drawBolts(p); on(p.thing, b.group); moving.push(b.update); }
   for (const r of sim.space.arms) { const c = drawClaw(r); on(r.links[2], c.group); moving.push(c.update); }
+  for (const n of sim.fault.nozzles) { const t = drawThruster(sim.fault); t.group.position.copy(V(n.local)); on(n.thing, t.group); moving.push(t.update); }
   shine(scene);
 }
 
@@ -223,6 +225,7 @@ function readInput(): Input {
 const CAMERAS: Record<string, { at: [number, number, number]; to: [number, number, number] }> = {
   hero: { at: [9.5, 5.2, 8.5], to: [-0.5, 0.2, -4.5] },
   earth: { at: [0, 7, -9], to: [6, -8, -30] }, down: { at: [0, -30, 0], to: [0.5, -60, -9] }, out: { at: [0, -30, 0], to: [40, -52, -60] },
+  plates: { at: [-1.5, 5, 5], to: [1.5, 0.6, 0] },
   robot: { at: [3.4, 4.2, 3.4], to: [7.2, 3, -2] },
   station: { at: [2, 16, -14], to: [13, 8, -48] },
   near: { at: [0, 6, -30], to: [14, 7, -44] },
@@ -292,6 +295,12 @@ function draw(alpha: number, dt: number) {
 
   drawLines(alpha, dt);
   for (const m of moving) m(dt);
+  { // the faulty thruster blows the other way than the station goes
+    const f = sim.fault, fires = f.phase === "push" || f.phase === "brake", out = V(f.dir).multiplyScalar(f.phase === "brake" ? 1 : -1);
+    const from = fires ? f.nozzles.map((n) => { const o = placed.get(n.thing)!; return V(n.local).applyQuaternion(o.quaternion).add(o.position).addScaledVector(out, 0.35); }) : null;
+    exhaust.update(dt, renderer.domElement.height / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), from, out, V(f.vel), f.phase === "push" ? (f.big ? 1.6 : 0.9) : 0.35);
+    if (f.phase === "push") shake = Math.max(shake, f.big ? 0.9 : 0.3);
+  }
 
   camera.updateMatrixWorld();
   sun.update();
@@ -362,6 +371,7 @@ function drawMarks(alpha: number, dt: number) {
 
 function react() {
   for (const e of sim.events) {
+    if (e.type === "alarm") { hud.note(e.note!, true); continue; }
     if (e.who !== 0) continue;
     if (e.type === "tear") { shake = Math.max(shake, 0.5 + e.strength); hud.flash(0.6); hud.note("Lost your grip"); }
     if (e.type === "bonk") { shake = Math.max(shake, e.strength); if (e.strength > 0.45) hud.flash(e.strength * 0.4); }
@@ -425,6 +435,7 @@ window.__game = {
   ready: true,
   get state() { return { tick: sim.tick }; },
   get sim() { return sim; },
+  tuning: TUNING,
   get draws() { return renderer.info.render.calls; },
   get triangles() { return renderer.info.render.triangles; },
   /** Starts the yard again with a given view, so one page can show many scenes. */
