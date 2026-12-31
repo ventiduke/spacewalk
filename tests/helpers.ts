@@ -1,6 +1,6 @@
 import { beforeAll } from "vitest";
 import { idle, type Astronaut, type Input } from "../src/sim/astronaut";
-import { len, sub, v3, type Vec } from "../src/sim/math";
+import { add, len, sub, v3, type Vec } from "../src/sim/math";
 import { initPhysics, momentum, part, type Thing } from "../src/sim/space";
 import { Sim } from "../src/sim/sim";
 import { DEFAULTS, TUNING } from "../src/sim/tuning";
@@ -18,7 +18,8 @@ export const run = (sim: Sim, ticks: number, input: Input | ((t: number) => Inpu
 /** Prepares the lookup tables, so hands find things on the first tick. */
 export const ready = (sim: Sim) => { sim.space.world.propagateModifiedBodyPositionsToColliders(); return sim; };
 
-export const linear = (sim: Sim) => momentum(sim.things).linear;
+/** Everything that moves, and the gas that jet packs have blown away. */
+export const linear = (sim: Sim) => sim.astronauts.reduce((sum, a) => add(sum, a.jet.gone), momentum(sim.things).linear);
 export const angular = (sim: Sim) => momentum(sim.things).angular;
 export const change = (a: Vec, b: Vec) => len(sub(a, b));
 export const speed = (t: Thing) => len(t.body.linvel());

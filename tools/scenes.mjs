@@ -21,10 +21,15 @@ const SCENES = {
   helmet: { v: true, play: [HOLD] },
   rope: { play: [[1, { gun: true }], [35, { lookX: -0.0035 }], [2, { grip: [false, true] }], [60, {}], [2, { gun: true }], [30, { grip: [true, false] }], [30, { grip: [false, true] }], [24, { grip: [true, false] }]] },
   suitback: { near: [0.35, 0.35, 2.1], play: [[30, {}]] }, suitfront: { near: [-0.9, 0.35, -1.9], play: [[30, {}]] }, suitside: { near: [2.1, 0.2, -0.2], play: [HOLD] },
+  earth: { cam: "earth" }, down: { cam: "down" }, out: { cam: "out" }, elbow: { near: [1.1, 0.25, 0.9], play: [[30, {}]] }, tool: { near: [1.5, 0.3, -0.7], play: [[1, { wrench: true }], [40, {}]] },
   suitclose: { near: [-0.35, 0.65, -0.95], play: [[30, {}]] }, limp: { near: [0.6, 0.6, 2.2], who: 1, play: [[60, {}]] },
+  jet: { near: [1.6, 0.5, 1.9], play: [[20, {}], [14, { jet: true, moveZ: 1 }]] },
+  boots: { play: [[1, { boots: true }], [120, { lookY: 0.002 }], [130, { moveX: 1 }]] },
+  wrench: { play: [[34, { moveX: -1, lookY: 0.012, lookX: -0.02, grip: [true, false] }], [40, { grip: [false, true], moveX: -1 }], [30, { grip: [true, false], moveX: -1 }], [1, { grip: [true, false], wrench: true }], [90, { grip: [true, true] }], [60, { grip: [true, true], moveX: -1 }]] },
+  arm: { play: [[1, { arm: true }], [120, { moveX: -1, moveZ: 0.4 }]] }, armside: { own: true, play: [[1, { arm: true }], [60, { moveX: -1, lookX: 0.008 }]] }, robot: { cam: "robot" }, start2: { play: [[30, { lookX: 0.004 }]] },
   debug: { debug: true, play: [HOLD, [60, { grip: BOTH, kick: true }]] },
 };
-const IDLE = { lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0 };
+const IDLE = { lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0, jet: false, boots: false, wrench: false, arm: false };
 
 let browser;
 for (const channel of ["msedge", "chrome"]) try { browser = await chromium.launch({ channel, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] }); break; } catch { /* try the next */ }
@@ -44,7 +49,7 @@ for (const [name, s] of Object.entries(SCENES)) {
   const info = await page.evaluate(async ([s, IDLE]) => {
     document.getElementById("start").hidden = true;
     document.getElementById("hud").hidden = !!s.cam;
-    window.__game.scene({ cam: s.cam ?? null, helmet: !!s.v, debug: !!s.debug, near: s.near ?? null, who: s.who ?? 0 });
+    window.__game.scene({ cam: s.cam ?? null, helmet: !!s.v, debug: !!s.debug, near: s.near ?? null, who: s.who ?? 0, own: !!s.own });
     const sim = window.__game.sim, seen = [];
     for (const [ticks, input] of s.play ?? [[60, {}]]) for (let i = 0; i < ticks; i++) {
       sim.step([{ ...IDLE, ...input }]);

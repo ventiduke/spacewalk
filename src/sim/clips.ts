@@ -15,7 +15,7 @@ export function useClips(a: Astronaut, input: Input, space: Space, events: SimEv
       if (hit) {
         attachTether(a, hit.thing, mad(hit.point, hit.normal, 0.03), space);
         events.push({ type: "clip", who, at: hit.point, strength: 0.5 });
-      } else events.push({ type: "miss", who, at, strength: 0, note: "Nothing in reach to clip to. G takes out the grapple gun" });
+      } else events.push({ type: "miss", who, at, strength: 0, note: "Nothing in reach to clip to. 1 takes out the grapple gun" });
     }
   }
   if (a.tether && input.reel) {

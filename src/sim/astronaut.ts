@@ -5,6 +5,9 @@ import {
 } from "./crew";
 import { useGun } from "./gun";
 import { haulRope, moveHands, pushHands } from "./hands";
+import { pushWrench, useWrench } from "./bolts";
+import { ahead, moveBoots, planted, pushBoots, standing } from "./boots";
+import { moveJet, pushJet } from "./jet";
 import { crouchPlace, groupsFor, moveLegs, pushLegs } from "./legs";
 import {
   add, axisAngle, between, clamp, cross, dot, fromBasis, fromRotVec, len, limit, mad, mul, norm, qconj, qmul, qnorm, quat, rotate,
@@ -42,8 +45,11 @@ export function createAstronaut(space: Space, index: number, name: string, pos: 
   return {
     index, thing, limp, joints, hands: [hand(-1), hand(1)], first: false, view: rot, viewPrev: rot,
     aim: { point: add(pos, rotate(rot, v3(0, 0, -45))), hit: null }, pose: rot, off: null, intent: v3(),
-    charge: 0, footing: null, launch: null, shove: null, tuck: null, gun: { out: false, hook: null }, tether: null, strap: null,
-    was: { tether: false, strap: false, kick: false, gun: false, trigger: false },
+    charge: 0, footing: null, launch: null, shove: null, tuck: null, gun: { out: false, hook: null },
+    jet: { fuel: 1, mode: "off", burst: 0, dir: v3(), push: v3(), gone: v3(), filling: false },
+    boots: { on: false, feet: [null, null], step: null, up: v3(0, 1, 0), pull: null, rest: 0, stuck: false },
+    wrench: { out: false, bolt: null, drive: 0, slipped: false }, arm: null, latch: [false, false], tether: null, strap: null,
+    was: { tether: false, strap: false, kick: false, gun: false, trigger: false, jet: false, boots: false, wrench: false, arm: false, claw: false },
   };
 }
 
@@ -85,20 +91,30 @@ export function control(a: Astronaut, input: Input, space: Space, dt: number, ev
   a.view = a.viewPrev;
   a.aim = findAim(a, space);
 
-  moveHands(a, input, space, dt, events);
-  moveLegs(a, input, space, dt, events);
+  moveJet(a, input, space, dt, events);
+  useWrench(a, input, space, events);
+  const mine = own(a, input);
+  moveHands(a, mine, space, dt, events);
+  moveLegs(a, mine, space, dt, events);
+  moveBoots(a, mine, space, dt, events);
   a.was.kick = input.kick;
   useGun(a, input, space, dt, events);
   useClips(a, input, space, events);
   a.pose = findPose(a, dt);
 }
 
+/** The jets and the wrench borrow the direction keys. */
+const own = (a: Astronaut, input: Input): Input => (input.jet ? { ...input, moveX: 0, moveZ: 0 } : a.wrench.bolt ? { ...input, moveX: 0 } : input);
+
 /** How the body wants to be turned: feet to the surface to jump, belly to the surface to climb, or simply the way I look. */
 function findPose(a: Astronaut, dt: number): Quat {
   const now = rotOf(a.thing);
   let want = a.view;
   if (a.launch) want = qmul(between(rotate(now, UP), a.launch), now);
-  else if (hanging(a) && a.off) {
+  else if (planted(a) || (a.boots.pull && !hanging(a))) {
+    const up = a.boots.pull ? a.boots.pull.normal : a.boots.up, front = ahead(a, up);
+    want = fromBasis(cross(front, up), up, mul(front, -1));
+  } else if (hanging(a) && a.off) {
     // Belly to the surface. The head goes where I look or climb, so along a truss I lie flat, and at a wall I stand up.
     const f = mul(a.off, -1);
     const head = add(add(lookDir(a), mul(rotate(a.view, UP), 0.8)), mul(a.intent, 0.7));
@@ -127,11 +143,14 @@ export function push(a: Astronaut, input: Input, space: Space, h: number, events
     }
     return;
   }
-  const anchored = !!hanging(a);
+  const stand = planted(a) ? standing(a) : null, anchored = !!hanging(a) || !!stand;
+  pushJet(a, space, h);
+  pushBoots(a, h);
+  pushWrench(a, space, h, events);
   haulRope(a, space, h, events);
-  pushHands(a, h, crouchPlace(a), events);
+  pushHands(a, h, crouchPlace(a) ?? stand, events);
   pushLegs(a, h);
-  if (!anchored && !crouchPlace(a)) turnFreely(a, input, h);
+  if (!anchored && !crouchPlace(a)) turnFreely(a, own(a, input), h);
 }
 
 /** In open space: weak and slow. This is the one force from nowhere, so that nobody is stuck facing the wrong way. */

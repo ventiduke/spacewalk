@@ -48,35 +48,47 @@ const fragment = /* glsl */ `
   const mat3 T2 = mat3(0.6, 0.0, 0.8, 0.64, 0.6, -0.48, -0.48, 0.8, 0.36);
   float n(vec3 p) { return texture(noise, p).r * 2.0 - 1.0; }
 
-  vec3 ground(vec3 p, vec3 nrm, vec3 view) {
-    float height = n(p * 0.9 + 0.31) * 1.0 + n(T1 * p * 4.1) * 0.42 + n(T2 * p * 17.0) * 0.17;
-    float fine = n(T1 * p * 43.0);
-    float land = smoothstep(-0.02, 0.005, height);
-    float coast = smoothstep(-0.24, -0.01, height) * (1.0 - land);
-    float dry = smoothstep(-0.25, 0.45, n(T2 * p * 1.7 + 0.7) + 0.25 * n(T1 * p * 9.0));
-    vec3 green = mix(vec3(0.035, 0.07, 0.022), vec3(0.09, 0.115, 0.04), fine * 0.5 + 0.5);
-    vec3 sand = mix(vec3(0.30, 0.20, 0.105), vec3(0.44, 0.31, 0.18), fine * 0.5 + 0.5);
-    vec3 soil = mix(green, sand, dry);
-    soil = mix(soil, vec3(0.16, 0.13, 0.10), smoothstep(0.55, 0.95, height));
-    vec3 sea = mix(vec3(0.004, 0.020, 0.062), vec3(0.012, 0.105, 0.135), coast * coast);
+  float smooth3(vec3 p) { return textureLod(noise, p, 2.6).r * 2.0 - 1.0; } // only the large shapes: fine detail here would comb the clouds into fur
+  float puff(vec3 p) { return 1.0 - abs(n(p)) * 2.2; } // round tops with thin gaps, like cumulus
+  float relief(vec3 p) { return n(p * 0.9 + 0.31) + n(T1 * p * 3.3) * 0.5 + n(T2 * p * 11.0) * 0.26 + n(T1 * p * 37.0) * 0.13 + n(T2 * p * 120.0) * 0.06; }
+  /** How much cloud there is: weather systems, bands, then towers and wisps. */
+  float cover(vec3 p, float fine) {
+    vec3 swirl = vec3(smooth3(T2 * p * 0.9 + 0.1), smooth3(p * 0.9 + 0.5), smooth3(T1 * p * 0.9 + 0.9)) * 0.05;
+    vec3 c = p + swirl;
+    float weather = n(c * 1.5 + 0.2) * 0.85 + n(T2 * c * 4.6) * 0.5;
+    float towers = puff(T1 * c * 9.0) * 0.24 + puff(T2 * c * 29.0) * 0.22 + n(T1 * c * 17.0) * 0.26;
+    if (fine > 0.0) towers += (puff(c * 88.0) * 0.17 + puff(T2 * c * 260.0) * 0.11) * fine;
+    return weather * 1.15 + towers - 0.4;
+  }
+
+  vec3 ground(vec3 p, vec3 nrm, vec3 view, vec3 sunHere) {
+    float facing = max(dot(nrm, view), 0.0), fine = smoothstep(0.05, 0.3, facing);
+    float height = relief(p), land = smoothstep(-0.006, 0.006, height);
+    // Slopes that face the sun are lighter.
+    float slope = clamp((height - relief(p + sunHere * 0.004)) * 5.0, -1.0, 1.0);
+    float dry = smoothstep(-0.35, 0.4, n(T2 * p * 1.3 + 0.7) + 0.35 * n(T1 * p * 7.0) + 0.15 * n(T2 * p * 31.0)), grain = n(T1 * p * 83.0) * 0.5 + n(T2 * p * 260.0) * 0.5;
+    vec3 forest = mix(vec3(0.020, 0.040, 0.016), vec3(0.055, 0.072, 0.030), grain * 0.5 + 0.5);
+    vec3 sand = mix(vec3(0.21, 0.145, 0.085), vec3(0.34, 0.25, 0.155), grain * 0.5 + 0.5);
+    vec3 soil = mix(forest, sand, dry);
+    soil = mix(soil, vec3(0.115, 0.095, 0.078), smoothstep(0.35, 0.8, height) * 0.8);
+    soil = mix(soil, vec3(0.62, 0.66, 0.70), smoothstep(0.86, 1.05, height + grain * 0.1)); // snow
+    soil *= 1.0 + slope * 0.55;
+    float coast = smoothstep(-0.13, 0.0, height), shoal = smoothstep(-0.045, 0.0, height + n(T1 * p * 50.0) * 0.012);
+    vec3 sea = mix(vec3(0.0035, 0.0125, 0.034), vec3(0.006, 0.036, 0.062), coast * 0.7 + 0.12 * n(T2 * p * 2.6));
+    sea = mix(sea, vec3(0.030, 0.150, 0.150), shoal * shoal * 0.7);
     vec3 surface = mix(sea, soil, land);
 
-    // Clouds, pulled into streaks and swirls, with a shadow on the ground beside them.
     vec3 drift = p + vec3(0.0, time * 0.00025, 0.0);
-    vec3 bend = vec3(n(T1 * drift * 2.3), n(T2 * drift * 2.3 + 0.4), n(drift * 2.3 + 0.8)) * 0.055;
-    vec3 c = drift + bend;
-    float large = n(c * 1.6 + 0.2) * 0.75 + n(T2 * c * 6.0) * 0.5;
-    float small = n(T1 * c * 22.0) * 0.34 + n(T2 * c * 71.0) * 0.2;
-    float cloud = smoothstep(0.05, 0.62, large + small);
-    vec3 off = c + sun * 0.0035;
-    float shade = smoothstep(0.05, 0.62, n(off * 1.6 + 0.2) * 0.75 + n(T2 * off * 6.0) * 0.5 + n(T1 * off * 22.0) * 0.34);
+    float amount = cover(drift, fine), cloud = smoothstep(0.0, 0.42, amount), thick = smoothstep(0.15, 1.0, amount);
+    float beside = cover(drift + sunHere * 0.0036, 0.0), shade = smoothstep(0.0, 0.42, beside); // the shadow beside each cloud
+    float lean = clamp((amount - beside) * 0.8, -0.35, 0.35); // the lit side of each tower
 
-    float day = dot(nrm, sun);
-    float lit = smoothstep(-0.06, 0.25, day) * max(day, 0.0);
-    float glint = pow(max(dot(reflect(-sun, nrm), view), 0.0), 60.0) * (1.0 - land);
-    vec3 colour = surface * lit * (1.0 - shade * 0.55);
-    colour += vec3(1.0, 0.82, 0.6) * glint * 0.55 * (1.0 - cloud);
-    colour = mix(colour, vec3(0.78, 0.82, 0.88) * (lit * (0.82 + 0.3 * small) + 0.004), cloud * 0.94);
+    float day = dot(nrm, sun), lit = smoothstep(-0.06, 0.25, day) * max(day, 0.0);
+    float mirror = max(dot(reflect(-sun, nrm), view), 0.0), glint = (pow(mirror, 24.0) * 0.16 + pow(mirror, 260.0) * 0.8) * (1.0 - land) * (0.8 + 0.4 * n(T2 * p * 19.0));
+    vec3 colour = surface * lit * 1.25 * (1.0 - shade * 0.6);
+    colour += vec3(1.0, 0.86, 0.68) * glint * (1.0 - cloud) * (1.0 - shade * 0.5);
+    vec3 white = mix(vec3(0.66, 0.71, 0.78), vec3(0.93, 0.94, 0.95), thick) * (lit * (0.86 + lean) + 0.004);
+    colour = mix(colour, white, cloud * mix(0.62, 0.97, thick));
     float cities = smoothstep(0.35, 0.8, n(T2 * p * 60.0) + 0.6 * n(T1 * p * 14.0)) * land;
     colour += vec3(1.0, 0.55, 0.2) * cities * smoothstep(0.02, -0.12, day) * 0.12 * (1.0 - cloud);
     return colour;
@@ -93,14 +105,16 @@ const fragment = /* glsl */ `
       vec3 nrm = normalize(d * reach - earth);
       float turn = time * 0.0011; // the Earth slides by underneath
       vec3 p = nrm;
-      p.yz = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p.yz;
-      colour = ground(p, nrm, -d);
+      mat2 slide = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
+      p.yz = slide * p.yz;
+      vec3 sunHere = sun; sunHere.yz = slide * sunHere.yz;
+      colour = ground(p, nrm, -d, sunHere);
       // Air: a blue veil that thickens towards the edge.
       float facing = max(dot(nrm, -d), 0.0), day = dot(nrm, sun);
-      float veil = pow(1.0 - facing, 2.6);
-      vec3 air = mix(vec3(0.75, 0.32, 0.12), vec3(0.16, 0.40, 0.95), smoothstep(-0.02, 0.3, day));
+      float veil = pow(1.0 - facing, 3.2);
+      vec3 air = mix(vec3(0.75, 0.32, 0.12), vec3(0.20, 0.43, 0.88), smoothstep(-0.02, 0.3, day));
       float light = smoothstep(-0.18, 0.35, day);
-      colour = mix(colour, air * light * 0.85, clamp(0.055 + veil * 0.8, 0.0, 1.0) * light);
+      colour = mix(colour, air * light * 0.85, clamp(0.045 + veil * 0.85, 0.0, 1.0) * light);
     } else {
       // The Milky Way: a broad band with dark lanes.
       vec3 pole = normalize(vec3(0.55, 0.35, -0.75));
@@ -124,14 +138,17 @@ const fragment = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
+/** As far away as can be, wherever the camera is. */
+const FAR = "vec4 far = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = far.xyww;";
+
 export function createSky() {
   const scene = new THREE.Scene();
   const uniforms = {
     noise: { value: noiseTexture(64) }, sun: { value: SUN }, earth: { value: EARTH }, size: { value: EARTH_SIZE }, time: { value: 0 },
   };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
-    uniforms, fragmentShader: fragment, side: THREE.BackSide, depthTest: false, depthWrite: false,
-    vertexShader: "varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    uniforms, fragmentShader: fragment, side: THREE.BackSide, depthWrite: false,
+    vertexShader: `varying vec3 dir; void main() { dir = position; ${FAR} }`,
   }));
   dome.frustumCulled = false;
   scene.add(dome);
@@ -158,25 +175,18 @@ export function createSky() {
   geometry.setAttribute("size", new THREE.Float32BufferAttribute(size, 1));
   const scale = { value: 1 };
   const stars = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    uniforms: { scale }, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false,
-    vertexShader: "attribute vec3 tint; attribute float size; uniform float scale; varying vec3 c; void main() { c = tint; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale * 1.6; }",
+    uniforms: { scale }, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    vertexShader: "attribute vec3 tint; attribute float size; uniform float scale; varying vec3 c; void main() { c = tint; " + FAR + " gl_PointSize = size * scale * 1.6; }",
     fragmentShader: "varying vec3 c; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(c * smoothstep(1.0, 0.1, r), 1.0);\n#include <colorspace_fragment>\n}",
   }));
   stars.frustumCulled = false;
   stars.renderOrder = 1;
   scene.add(stars);
 
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 100);
   return {
     scene,
-    render(renderer: THREE.WebGLRenderer, from: THREE.PerspectiveCamera, seconds: number) {
-      uniforms.time.value = seconds;
-      scale.value = renderer.getPixelRatio();
-      camera.quaternion.copy(from.quaternion);
-      camera.fov = from.fov;
-      camera.aspect = from.aspect;
-      camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
-    },
+    /** Hangs the sky in the game's own scene, drawn after everything solid, so that nothing hidden is worked out. */
+    hang(world: THREE.Scene) { dome.renderOrder = 100; stars.renderOrder = -1; world.add(dome, stars); },
+    prepare(renderer: THREE.WebGLRenderer, seconds: number) { uniforms.time.value = seconds; scale.value = renderer.getPixelRatio(); },
   };
 }

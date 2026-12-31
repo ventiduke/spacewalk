@@ -168,6 +168,11 @@ export function buildTorso(accent: string): THREE.Group {
   add(plss, move(pack, 0, 0.12, 0.2));
   for (const s of [-1, 1]) { box(m.grey, 0.02, 0.2, 0.09, s * 0.258, 0.16, 0.27, 0.01); disc(m.dark, 0.02, 0.02, s * 0.264, 0.34, 0.27, 0, Math.PI / 2); box(m.accent, 0.012, 0.018, 0.07, s * 0.262, 0.4, 0.27, 0.004); }
   box(m.grey, 0.16, 0.022, 0.04, 0, 0.492, 0.28, 0.01); // carry handle
+  // Jet nozzles at the corners of the pack: NOZZLES in suit.ts lists the same places.
+  for (const s of [-1, 1]) for (const y of [0.4, -0.16]) {
+    box(m.shell, 0.075, 0.09, 0.09, s * 0.285, y, 0.27, 0.014); box(m.accent, 0.078, 0.014, 0.092, s * 0.285, y + (y > 0 ? -0.036 : 0.036), 0.27, 0.004);
+    for (const [dx, dy, dz] of [[s, 0, 0], [0, y > 0 ? 1 : -1, 0], [0, 0, 1], [0, 0, -1]]) add(m.metal, new THREE.CylinderGeometry(0.02, 0.011, 0.034, 14, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(dx, dy, dz))).translate(s * 0.285 + dx * 0.05, y + dy * 0.058, 0.27 + dz * 0.058));
+  }
   return assemble(out);
 }
 
@@ -177,12 +182,17 @@ export const ARM = { upper: 0.37, fore: 0.35, wrist: 0.1 }, LEG = { thigh: 0.45,
 /** Limbs run along +Y from the joint nearest the body. +Z is the back of an elbow, and -Z the front of a knee. `side` is -1 for left. */
 export function buildLimbs(side: -1 | 1, accent: string): LimbSet {
   const m = makeMaterials(accent), outer = side > 0 ? 0.75 : 0.25; // where the outside of the limb is, around it
-  const ribbed = (radius: number, half: number) => {
-    const s = new Surface(256, 256, NAVY);
-    s.rect(0, 0, 1, 0.09, "#cfccc4"); s.rect(0, 0.91, 1, 0.09, "#cfccc4");
-    const material = mat({ ...s.finish({ bump: 3.2, relief: (u, v) => Math.abs(Math.sin(v * Math.PI * 6)) * 0.6 + fbm(u * 8, v * 8, 8, 3) * 0.08, dirt: (u, v) => 0.94 + fbm(u * 4, v * 4, 4, 3) * 0.2, rough: () => 0.8 }) });
-    const rings = Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * 2 - 1; return { y: t * half, rx: radius * Math.sqrt(1 - (t * 0.62) ** 2) + Math.abs(Math.sin(((t + 1) / 2) * Math.PI * 6)) * 0.006 }; });
-    return assemble([[material, loft(rings, 24, 36)]]);
+  /** An elbow or knee: folded cloth, with a ribbed pad on the outside. `at` is where the pad's middle is, around the joint. */
+  const ribbed = (radius: number, half: number, at: number) => {
+    const s = new Surface(512, 256, WHITE), pads = at === 0 ? [0, 1] : [at], wide = 0.21;
+    const inside = (u: number) => Math.max(...pads.map((c) => 1 - Math.min(1, Math.abs(u - c) / wide)));
+    for (const c of pads) { s.rect(c - wide, 0.13, wide * 2, 0.74, "#8f9296", 0.5, 0.05); s.rect(c - wide + 0.014, 0.16, wide * 2 - 0.028, 0.68, NAVY, 0.7, 0.045); }
+    const material = mat({ ...s.finish({ bump: 3, relief: (u, v) => {
+      const pad = inside(u) > 0.04 && v > 0.14 && v < 0.86;
+      return pad ? Math.abs(Math.sin((v - 0.14) / 0.72 * Math.PI * 5)) * 0.55 : (crease(u * 6 + noise(u * 5, v * 5, 5) * 0.5, v * 11, 6, 11) - 0.4) * 0.6;
+    }, dirt: (u, v) => 0.94 + fbm(u * 4, v * 4, 4, 3) * 0.24, rough: () => 0.82 }) });
+    const rings = Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * 2 - 1; return { y: t * half, rx: radius * Math.sqrt(1 - (t * 0.6) ** 2) }; });
+    return assemble([[material, loft(rings, 32, 30, (u, v) => (inside(u) > 0.04 && Math.abs(v - 0.5) < 0.37 ? 0.008 + Math.abs(Math.sin((v - 0.13) / 0.74 * Math.PI * 5)) * 0.004 : (crease(u * 6, v * 5, 6, 64) - 0.4) * 0.01))]]);
   };
 
   // Upper arm: orange shoulder, a flag or patch, an orange band.
@@ -236,7 +246,7 @@ export function buildLimbs(side: -1 | 1, accent: string): LimbSet {
     [m.navy, move(new THREE.SphereGeometry(0.079, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.02, 0.72, 1.02), 0, -0.096, -0.142)], [m.navy, move(new THREE.SphereGeometry(0.075, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.85, 0.95), 0, -0.096, 0.042)],
     [m.webbing, move(new THREE.TorusGeometry(0.081, 0.009, 8, 32).scale(1, 1.12, 1), 0, 0.0, 0.0, Math.PI / 2)],
   ]);
-  return { upperArm, elbow: ribbed(0.098, 0.082), foreArm, thigh, knee: ribbed(0.121, 0.1), shin, boot, hand: buildHand(side, m) };
+  return { upperArm, elbow: ribbed(0.1, 0.11, 0), foreArm, thigh, knee: ribbed(0.122, 0.125, 0.5), shin, boot, hand: buildHand(side, m) };
 }
 
 /** The glove: open, with a second shape for a fist. The middle of the palm is at 0, the fingers point to -Z, the back of the hand is up. */

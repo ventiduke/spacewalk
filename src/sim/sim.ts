@@ -1,6 +1,8 @@
 // The whole simulation. Nothing in this folder may import Three.js or touch the page,
 // so tests can run it without a browser and another computer could run it later.
 import { control, createAstronaut, idle, moveView, push, type Astronaut, type Input, type SimEvent } from "./astronaut";
+import { pushPanels } from "./bolts";
+import { operate, pushArms } from "./robot";
 import { solveLine, type Line } from "./lines";
 import { len, mul, qconj, qmul, quat, sub, toRotVec, type Quat, type Vec } from "./math";
 import { posOf, rotOf, Space, type Thing } from "./space";
@@ -33,12 +35,14 @@ export class Sim {
       t.prev = { pos: posOf(t), rot: rotOf(t) };
       before.set(t, t.prev.rot);
     }
-    const input = this.astronauts.map((_, i) => inputs[i] ?? idle());
+    const input = this.astronauts.map((a, i) => operate(a, inputs[i] ?? idle(), this.space, STEP, this.events));
     this.astronauts.forEach((a, i) => control(a, input[i], this.space, STEP, this.events));
     const h = STEP / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) {
       this.keepStation(h);
       this.astronauts.forEach((a, i) => push(a, input[i], this.space, h, this.events));
+      pushArms(this.space, h, this.events);
+      pushPanels(this.space, h);
       const lines = this.lines;
       for (const line of lines) solveLine(line, this.space, h, s === 0);
       const speeds = this.astronauts.map((a) => ({ ...a.thing.body.linvel() }));

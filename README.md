@@ -5,7 +5,7 @@ Friendslop Space Walking game. For now: a sandbox to find out whether moving aro
 ```
 npm install
 npm run dev      # play it
-npm test         # 47 physics checks, no browser needed
+npm test         # 74 physics checks, no browser needed
 npm run build    # the version to publish, in dist/
 ```
 
@@ -18,7 +18,11 @@ npm run build    # the version to publish, in dist/
 | W A S D | While holding on: pull yourself that way. Keep it pressed and swap hands to climb. In open space: a weak turn |
 | W while letting go | Throw what you carry |
 | Space | Hold to hook your feet on and line up, let go to jump. With no feet on anything, nothing happens |
-| G | Take out or put away the grapple gun. Its line is clipped to your harness |
+| Shift | Jet pack. With W A S D: a short burst. Alone: it steadies you. Green N2 boxes refill it |
+| 1 or G | Take out or put away the grapple gun. Its line is clipped to your harness |
+| 2 | Wrench. Hold the right button at a bolt, then A loosens and D tightens. Brace yourself first |
+| 3 | Grav boots on or off. W A S D walks, Space jumps off |
+| 4 | Drive the robot arm, or leave it. W A S D, Q and E move its hand, the mouse points it, the right button works the claw, the wheel turns it, V changes the view |
 | Right button, gun out | Fire. Again: let go of the line |
 | Wheel up or X, wheel down | Reel the line in, let it out |
 | T | Clip the line to something in reach by hand, or drop it |
@@ -37,10 +41,12 @@ The small rings show what each hand would grab. The brackets around the middle o
 | `src/sim/` | The whole simulation. Knows nothing about drawing or the page |
 | `src/sim/tuning.ts` | Every number that affects feel |
 | `src/sim/hands.ts`, `legs.ts`, `gun.ts`, `clips.ts` | What each of them does |
+| `src/sim/jet.ts`, `boots.ts`, `bolts.ts`, `robot.ts` | Jet pack, grav boots, wrench with bolts, robot arm |
 | `src/sim/crew.ts`, `astronaut.ts` | What an astronaut is, and how the body turns. The player and Dave use the same code |
 | `src/sim/lines.ts` | Tether and strap |
 | `src/sim/level.ts`, `station.ts`, `build.ts` | The yard, the big station, and the building blocks for both |
 | `src/draw/looks.ts`, `paint.ts`, `painter.ts` | Every surface, painted in code by helpers in the background |
+| `src/draw/sky.ts`, `gadgets.ts` | Earth and stars; gas, bolts, wrench and claw |
 | `src/draw/suitparts.ts`, `suit.ts`, `craft.ts` | The spacesuit, how it moves, and the spaceplane |
 | `src/sim/level.ts` | The test yard |
 | `src/draw/`, `src/main.ts` | Drawing and input |

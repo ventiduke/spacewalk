@@ -2,12 +2,17 @@
 // All of this is only for show. The simulation knows one body and two hands, or for a limp suit, one body and eight limbs.
 import * as THREE from "three";
 import { HIP, shoulder, type Astronaut } from "../sim/astronaut";
+import { boltAt, wrenchHand } from "../sim/bolts";
+import { footNow, planted } from "../sim/boots";
+import { drawWrench } from "./gadgets";
 import { axisAngle, v3 } from "../sim/math";
 import { part, toWorld, type Space, type Thing } from "../sim/space";
 import { ARM, LEG, type LimbSet } from "./suitparts";
 import { drawParts } from "./things";
 import type { SuitParts } from "./workshop";
 
+/** Where the jet pack blows from, seen by the body. */
+export const NOZZLES = [-1, 1].flatMap((s) => [0.4, -0.16].map((y) => new THREE.Vector3(s * 0.285, y, 0.27)));
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 const V = (p: { x: number; y: number; z: number }) => new THREE.Vector3(p.x, p.y, p.z);
 const Q = (q: { x: number; y: number; z: number; w: number }) => new THREE.Quaternion(q.x, q.y, q.z, q.w);
@@ -42,6 +47,7 @@ const curlHand = (hand: THREE.Group, curl: number) => hand.children.forEach((o) 
 export class Suit {
   group = new THREE.Group();
   gun: THREE.Group;
+  private wrench = drawWrench();
   private body: THREE.Group;
   private limbs: LimbSet[];
   private hidden = false;
@@ -60,8 +66,8 @@ export class Suit {
       part("cylinder", v3(0.075, 0.07), v3(0, 0.035, -0.12), "ladder", { rot: axisAngle(v3(0, 0, 1), Math.PI / 2) }), part("cylinder", v3(0.05, 0.085), v3(0, 0.035, -0.12), "gunmetal", { rot: axisAngle(v3(0, 0, 1), Math.PI / 2) }),
       part("box", v3(0.042, 0.13, 0.05), v3(0, -0.045, 0.01), "dark"), part("box", v3(0.02, 0.03, 0.12), v3(0, 0.115, -0.05), "dark"), part("box", v3(0.05, 0.06, 0.1), v3(0, 0.05, 0.12), "dark"),
     ]);
-    this.gun.visible = false;
-    this.group.add(this.gun);
+    this.gun.visible = this.wrench.visible = false;
+    this.group.add(this.gun, this.wrench);
   }
 
   /** `grips` are the drawn places of what the hands hold. `firstPerson` hides what would block the view. */
@@ -90,13 +96,25 @@ export class Suit {
       lay(l.upperArm, root, elbow, out, ARM.upper);
       lay(l.foreArm, elbow, wrist, out, ARM.fore);
       turn(l.elbow, elbow, wrist.clone().sub(root).normalize(), out);
-      const armed = i === 1 && a.gun.out, aimed = armed ? V(a.aim.point).sub(tip).normalize() : wrist.clone().sub(elbow).normalize().lerp(facing, 0.5).normalize();
+      const tool = i === 1 && a.wrench.out, armed = i === 1 && a.gun.out, aimed = armed || (tool && !a.wrench.bolt) ? V(a.aim.point).sub(tip).normalize() : wrist.clone().sub(elbow).normalize().lerp(facing, 0.5).normalize();
       l.hand.position.copy(tip);
       l.hand.quaternion.setFromRotationMatrix(basis.lookAt(new THREE.Vector3(), aimed, new THREE.Vector3(side * 0.25, 1, 0).applyQuaternion(h.state === "gripped" && !h.rope ? view : rot)));
-      curlHand(l.hand, armed ? 0.95 : this.hold[i] * 0.95 + (h.state === "free" ? 0.28 : 0) * (1 - this.hold[i]));
+      curlHand(l.hand, armed || tool ? 0.95 : this.hold[i] * 0.95 + (h.state === "free" ? 0.28 : 0) * (1 - this.hold[i]));
       if (armed) { this.gun.position.copy(tip); this.gun.quaternion.copy(l.hand.quaternion); }
     });
     this.gun.visible = a.gun.out;
+    this.wrench.visible = a.wrench.out;
+    if (a.wrench.out) {
+      const hand = this.limbs[1].hand, bolt = a.wrench.bolt;
+      if (bolt) {
+        const { along, axis } = wrenchHand(bolt, a), y = V(along), z = V(axis);
+        this.wrench.position.copy(V(boltAt(bolt))).addScaledVector(z, 0.02);
+        this.wrench.quaternion.setFromRotationMatrix(basis.makeBasis(new THREE.Vector3().crossVectors(y, z), y, z));
+      } else {
+        const front = new THREE.Vector3(0, 0, -1).applyQuaternion(hand.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(hand.quaternion).addScaledVector(front, 0.5).normalize();
+        turn(this.wrench, hand.position.clone().addScaledVector(up, 0.36).addScaledVector(front, -0.02), up.clone().negate(), front);
+      }
+    }
 
     // Legs trail behind and swing when you are thrown about. On a foothold they fold and stretch.
     const v = V(a.thing.body.linvel()), jolt = v.clone().sub(this.lastVelocity).applyQuaternion(back);
@@ -105,11 +123,11 @@ export class Suit {
     this.feet.forEach((leg, i) => {
       const l = this.limbs[i], hip = new THREE.Vector3(leg.side * 0.115, HIP.y - 0.04, 0);
       const want = new THREE.Vector3(leg.side * 0.17, -1.09, 0.24 + leg.side * 0.05);
-      const foot = a.footing ? V(toWorld(a.footing.thing, a.footing.local)).sub(pos).applyQuaternion(back) : null;
-      if (foot) want.copy(foot).add(new THREE.Vector3(leg.side * 0.12, LEG.ankle, 0));
+      const boot = planted(a) ? footNow(a, i) : null, foot = a.footing ? V(toWorld(a.footing.thing, a.footing.local)).sub(pos).applyQuaternion(back) : boot ? V(boot).sub(pos).applyQuaternion(back) : null;
+      if (foot) want.copy(foot).add(boot ? V(a.boots.up).applyQuaternion(back).multiplyScalar(LEG.ankle + 0.02) : new THREE.Vector3(leg.side * 0.12, LEG.ankle, 0));
       const drag = new THREE.Vector3().crossVectors(spin, want).multiplyScalar(-0.045);
       leg.speed.addScaledVector(jolt, -0.6);
-      const k = foot ? 420 : 24, c = foot ? 34 : 4.6, step = Math.min(dt, 1 / 30);
+      const k = boot ? 1500 : foot ? 420 : 24, c = boot ? 74 : foot ? 34 : 4.6, step = Math.min(dt, 1 / 30);
       leg.speed.addScaledVector(want.clone().add(drag).sub(leg.at), k * step).multiplyScalar(Math.exp(-c * step));
       leg.at.addScaledVector(leg.speed, step);
       const reach = leg.at.clone().sub(hip).clampLength(0.24, LEG.thigh + LEG.shin - 0.004);
@@ -123,7 +141,7 @@ export class Suit {
       const ankle = world(leg.at.x, leg.at.y, leg.at.z), pole = way(leg.side * 0.22, 0.05, -1);
       const knee = bend(root, ankle, LEG.thigh, LEG.shin, pole), rear = root.clone().lerp(ankle, 0.5).sub(knee);
       if (rear.lengthSq() < 1e-4) rear.copy(pole).negate();
-      this.leg(l, root, knee, ankle, rear, foot ? way(0, 1, 0).lerp(knee.clone().sub(ankle).normalize(), 0.35) : knee.clone().sub(ankle), way(leg.side * -0.12, 0, 1));
+      this.leg(l, root, knee, ankle, rear, boot ? V(a.boots.up) : foot ? way(0, 1, 0).lerp(knee.clone().sub(ankle).normalize(), 0.35) : knee.clone().sub(ankle), way(leg.side * -0.12, 0, 1));
     });
   }
 

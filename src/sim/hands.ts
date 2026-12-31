@@ -7,6 +7,7 @@ import {
 import {
   add, clamp, cross, dist, dot, len, limit, mad, mix, mul, norm, qconj, qmul, rotate, smoothstep, solve3, sub, toRotVec, unrotate, v3, type Vec,
 } from "./math";
+import { wrenchHand } from "./bolts";
 import { linePoints, pathLength, pointOnLine, solveLine, type Line } from "./lines";
 import { comOf, invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Part, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
@@ -28,7 +29,7 @@ export function moveHands(a: Astronaut, input: Input, space: Space, dt: number, 
     h.relPrev = h.rel;
     h.stun = Math.max(0, h.stun - dt);
     h.loose = Math.max(0, h.loose - dt / TUNING.swingTime);
-    const armed = h.side > 0 && a.gun.out;
+    const armed = h.side > 0 && (a.gun.out || a.wrench.out);
     const closed = input.grip[h.side < 0 ? 0 : 1] && !armed;
     if (!closed) {
       if (h.state === "gripped" && h.carry && input.moveZ > 0) toss(a, h, events);
@@ -50,7 +51,7 @@ export function moveHands(a: Astronaut, input: Input, space: Space, dt: number, 
     } else h.state = "free";
 
     // The open hand travels. It needs a moment to get there, so grabbing has a rhythm.
-    const target = h.goal ? sub(toWorld(h.goal.thing, h.goal.local), p) : restingPlace(a, h, armed);
+    const target = h.goal ? sub(toWorld(h.goal.thing, h.goal.local), p) : armed && a.wrench.bolt ? sub(wrenchHand(a.wrench.bolt, a).grip, p) : restingPlace(a, h, armed);
     const step = sub(target, h.rel);
     h.rel = add(h.rel, limit(step, (h.goal ? HAND_SPEED : 5) * dt));
     if (h.goal && dist(target, h.rel) < 0.06) tryGrip(a, h, h.goal.thing, toWorld(h.goal.thing, h.goal.local), events);
@@ -194,6 +195,7 @@ export function catchSpeed(a: Astronaut, thing: Thing, at: Vec): number {
 }
 
 function tryGrip(a: Astronaut, h: Hand, thing: Thing, at: Vec, events: SimEvent[]) {
+  thing = thing.boltedTo ?? thing; // a cover that is screwed on holds like the station itself
   h.goal = null;
   const speed = catchSpeed(a, thing, at);
   if (speed > TUNING.catchSpeed) return tear(a, h, thing, at, events);

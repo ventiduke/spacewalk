@@ -13,8 +13,8 @@ A physics sandbox for a future multiplayer game: coworkers on a spacewalk, repai
 1. Movement: hands, kick, rotation, two trusses, loose things. **Rebuilt after the first playtest, waiting for the second**
 2. Lines: tether, rail strap, limp coworker, grapple gun. **Built, waiting for a playtest**
 3. First visual pass: sun, shadows, stars, Earth, lamp. **Built.** Second pass towards real photographs of a space station, slightly futuristic: suit, station with a ring, surfaces, light. **Built, waiting for the user's view**
-4. Gadgets: jet pack, grav boots, wrench and bolt
-5. Machines: mini ship, mechanical arm, exo loader, one at a time
+4. Gadgets: jet pack, grav boots, wrench and bolt. **Built, waiting for a playtest**
+5. Machines, one at a time: mechanical arm **built, waiting for a playtest**; mini ship and exo loader not started
 
 Later ideas: meteorites, suit punctures that act as thrusters, voice along tethers, debris storms, day and night.
 
@@ -47,3 +47,13 @@ The user said: it feels better; you should be able to grab the tether and pull y
 - **The big station** is one solid body of 300 tonnes, about 30 m beyond truss B. All of it can be hooked, held and climbed.
 - **No model files.** Shapes and surfaces are made in code, so sizes match the physics and the download stays small. Surfaces have a real size in metres.
 - **The lamp sits on the helmet**, not on the camera. On the camera it washed out your own back.
+
+## Third request: gadgets, more realism, a robot arm
+
+- **Jet pack:** bursts of at most 0.7 s, and a tank worth about 14 m/s in all. The gas leaves at the pack, so a burst also turns you a little, and it pushes what is behind you.
+- **Grav boots:** magnets pull the soles to large structures within 1.1 m. One foot stays planted while the other steps, half a second each. A hard yank breaks the hold. On a truss you stand on the outside, never in it. Small steps can miss, and it says so.
+- **Wrench:** whatever turns the bolt turns you the other way, so hold on with the other hand or use the boots. A panel comes off when its bolts are out. Two panels in the yard, and one hides something.
+- **Robot arm:** 7 m long, on truss A. You steer the hand and the joints follow. It pushes at most 2,200 N, so 200 kg moves easily and 5 tonnes slowly, and truss A moves the other way. Your own body stays where it is, holding on to whatever it held.
+- **Earth:** clouds in towers and wisps with shadows, coasts, shallow water, mountains and sun glint. All calculated in the graphics card. It is drawn last, so hidden parts cost nothing.
+- **Light:** bright spots glow slightly, as in a camera.
+- **Suit:** pads only on the outside of elbows and front of knees, and jet nozzles on the pack.

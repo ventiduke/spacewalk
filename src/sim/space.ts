@@ -2,6 +2,9 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { add, copy, cross, len, mad, mul, qconj, qmul, quat, rotate, sub, unrotate, v3, type Quat, type Vec } from "./math";
 
+import type { Panel } from "./bolts";
+import type { RobotArm } from "./robot";
+
 export { RAPIER };
 export const initPhysics = () => RAPIER.init();
 
@@ -31,6 +34,7 @@ export interface Thing {
   parts: Part[];
   rails: Rail[];
   owner: number; // astronaut index, or -1
+  boltedTo: Thing | null;
   home: { pos: Vec; rot: Quat } | null; // the station tries to stay here
   invI: Vec;
   frame: Quat;
@@ -54,6 +58,9 @@ const volume = (p: Part) => p.shape === "box" ? p.size.x * p.size.y * p.size.z
 export class Space {
   world = new RAPIER.World({ x: 0, y: 0, z: 0 });
   things: Thing[] = [];
+  panels: Panel[] = [];
+  arms: RobotArm[] = [];
+  supplies: { thing: Thing; local: Vec }[] = []; // where a jet pack fills up
   private owners = new Map<number, { thing: Thing; part: Part }>();
 
   constructor() { this.world.numSolverIterations = 8; }
@@ -68,7 +75,7 @@ export class Space {
     const total = solid.reduce((sum, p) => sum + volume(p), 0);
     const thing: Thing = {
       id: this.things.length, name: spec.name, kind: spec.kind ?? "loose", body, mass: spec.mass, parts: spec.parts,
-      rails: spec.rails ?? [], owner: spec.owner ?? -1, home: spec.keepStation ? { pos: copy(pos), rot } : null,
+      rails: spec.rails ?? [], owner: spec.owner ?? -1, boltedTo: null, home: spec.keepStation ? { pos: copy(pos), rot } : null,
       invI: v3(), frame: quat(), prev: { pos: copy(pos), rot },
     };
     for (const p of solid) {

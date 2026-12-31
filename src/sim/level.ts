@@ -1,9 +1,11 @@
 // The test yard: two trusses, a station module, loose things of four weights, and a coworker who is no help at all.
 import { createRng } from "../rng";
 import { handrail, ladder, locker, post, truss, tube, wing } from "./build";
-import { axisAngle, mad, norm, v3 } from "./math";
+import { add, axisAngle, mad, norm, quat, rotate, v3, type Quat, type Vec } from "./math";
 import { Sim } from "./sim";
-import { part } from "./space";
+import { part, type Part } from "./space";
+import { addPanel } from "./bolts";
+import { addRobotArm } from "./robot";
 import { addStation } from "./station";
 
 /** Each weight has its own size. */
@@ -27,6 +29,12 @@ export const LOOSE = {
       tube(v3(s * 0.92, -0.9, 0), v3(s * 1.1, -0.9, 0), 0.026, "strut"), tube(v3(s * 0.92, 0.9, 0), v3(s * 1.1, 0.9, 0), 0.026, "strut")])] },
 };
 
+/** An open box, 1.1 by 0.8 m, with room inside. Its open side faces +Y. */
+function cabinet(at: Vec, rot: Quat = quat()): Part[] {
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) => part("box", v3(w, h, d), add(at, rotate(rot, v3(x, y, z))), "trussbox", { rot });
+  return [box(1.1, 0.03, 0.8, 0, -0.165, 0), box(0.04, 0.34, 0.8, -0.53, 0, 0), box(0.04, 0.34, 0.8, 0.53, 0, 0), box(1.02, 0.34, 0.04, 0, 0, -0.38), box(1.02, 0.34, 0.04, 0, 0, 0.38)];
+}
+
 export function createYard(seed: number): Sim {
   const sim = new Sim(), random = createRng(seed);
   const wobble = (size: number) => v3((random() * 2 - 1) * size, (random() * 2 - 1) * size, (random() * 2 - 1) * size);
@@ -47,9 +55,10 @@ export function createYard(seed: number): Sim {
     part("cylinder", v3(0.62, 0.07), v3(-11, 4.7, 1.83), "truss", { rot: axisAngle(v3(1), 0.7) }),
   ];
 
-  sim.space.add({
+  const a = sim.space.add({
     name: "Truss A", kind: "station", mass: 60000, keepStation: true, bounce: 0.2, rails: [main.rail, ring.rail, ...hullRails.map((r) => r.rail)],
     parts: [
+      ...cabinet(v3(-1.1, 0.96, -0.95)), part("box", v3(0.5, 0.42, 0.42), v3(-2.9, 1.03, 0.62), "supply"), part("cylinder", v3(0.42, 0.3), v3(6.6, 0.95, -0.75), "casing"),
       ...truss(16, 0.8, 10), ...main.parts, ...ring.parts, ...ladder(1, 7.2, 1.02, 0.8),
       ...hullRails.flatMap((r) => r.parts), ...hullPosts, ...knobs, ...mast,
       ...locker(v3(-2.4, 0.15, 1.05), v3(1.1, 0.8, 0.45), v3(0, 0, 1)), ...locker(v3(-5.6, -0.2, 1.05), v3(0.8, 0.6, 0.45), v3(0, 0, 1)),
@@ -67,10 +76,11 @@ export function createYard(seed: number): Sim {
 
   // Truss B: upright, 14 m away, with a solar wing.
   const pole = handrail([v3(-6.6, 0, -1.0), v3(6.6, 0, -1.0)]);
-  sim.space.add({
+  const b = sim.space.add({
     name: "Truss B", kind: "station", mass: 30000, keepStation: true, bounce: 0.2, rails: [pole.rail],
     pos: v3(0.5, 1, -15), rot: axisAngle(v3(0, 0, 1), Math.PI / 2),
     parts: [
+      ...cabinet(v3(3.7, -0.62, 0.92), axisAngle(v3(1), Math.PI / 2)), part("box", v3(0.5, 0.42, 0.42), v3(0.3, 0.72, 0.85), "supply"),
       ...truss(14, 0.7, 9), ...pole.parts,
       ...locker(v3(-2, 0.95, 0), v3(1, 0.45, 0.8), v3(0, 1, 0)), ...locker(v3(1.6, -0.95, 0), v3(1.2, 0.45, 0.7), v3(0, -1, 0)), ...ladder(-6, 6, 0.92, 0.7),
       ...[-6, -3, 0, 3, 6].flatMap((x) => [post(v3(x, 0, -1), v3(x, 0.7, -0.7)), post(v3(x, 0, -1), v3(x, -0.7, -0.7))]),
@@ -82,6 +92,14 @@ export function createYard(seed: number): Sim {
   });
 
   addStation(sim);
+
+  // Covers to unscrew. Someone left something in the first cabinet.
+  addPanel(sim.space, a, v3(-1.1, 1.15, -0.95), quat(), 1.1, 0.8);
+  addPanel(sim.space, b, v3(3.7, -0.62, 1.11), axisAngle(v3(1), Math.PI / 2), 1.1, 0.8);
+  sim.space.add({ ...LOOSE.duck, pos: v3(-1.1, 0.945, -0.86), rot: axisAngle(v3(1), -Math.PI / 2) });
+  sim.space.supplies.push({ thing: a, local: v3(-2.9, 1.03, 0.62) }, { thing: b, local: v3(0.3, 0.72, 0.85) });
+  addRobotArm(sim.space, a, v3(6.6, 1.25, -0.75), v3(8.6, 4.9, -3.6));
+
 
   const loose = (kind: keyof typeof LOOSE, x: number, y: number, z: number) =>
     sim.space.add({ ...LOOSE[kind], pos: v3(x, y, z), rot: axisAngle(norm(wobble(1)), random() * 6), vel: wobble(0.04), spin: wobble(0.12) });

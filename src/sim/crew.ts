@@ -1,6 +1,8 @@
 // What an astronaut is: shared by the hands, legs, gun and body code.
 import { add, dot, len, mad, mul, norm, rotate, sub, v3, type Quat, type Vec } from "./math";
 import type { Line } from "./lines";
+import type { Bolt } from "./bolts";
+import type { RobotArm } from "./robot";
 import { posOf, toWorld, type Hit, type Part, type Space, type Thing } from "./space";
 
 /** What a person, a bot or another computer tells an astronaut to do for one tick. */
@@ -16,8 +18,12 @@ export interface Input {
   strap: boolean;
   gun: boolean; // take out or put away the grapple gun
   reel: number; // metres to wind in (+) or let out (-)
+  jet: boolean; // held: a burst the way the keys point, or with no keys, steady yourself
+  boots: boolean; // grav boots on or off
+  wrench: boolean; // take out or put away
+  arm: boolean; // take or leave the robot arm's remote control
 }
-export const idle = (): Input => ({ lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0 });
+export const idle = (): Input => ({ lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0, jet: false, boots: false, wrench: false, arm: false });
 
 export interface Hand {
   side: -1 | 1;
@@ -41,6 +47,26 @@ export interface Hand {
 export interface Joint { torso: Thing; limb: Thing; rest: Quat }
 /** The feet are on something: where, and which way is straight off it. Both seen by that thing. */
 export interface Footing { thing: Thing; local: Vec; normal: Vec; tube: boolean } // a boot hooks around a tube, and can push off it any way that is clear
+/** A boot on something. `normal` is away from it, both as that thing sees it. */
+export interface Foot { thing: Thing; local: Vec; normal: Vec }
+export interface Boots {
+  on: boolean;
+  feet: [Foot | null, Foot | null];
+  step: { foot: number; t: number; from: Foot; to: Foot } | null; // the foot in the air
+  up: Vec; // away from what I stand on, smoothed
+  pull: Hit | null; // what the magnets reach for
+  rest: number; // seconds until they pull again
+  stuck: boolean;
+}
+export interface Jet {
+  fuel: number; // 0 to 1
+  mode: "off" | "burst" | "steady";
+  burst: number; // how long this one has lasted
+  dir: Vec;
+  push: Vec; // newtons on me now, for drawing the gas
+  gone: Vec; // all the momentum the gas has carried off
+  filling: boolean;
+}
 export interface Hook { pos: Vec; prev: Vec; vel: Vec; returning: boolean }
 
 export interface Astronaut {
@@ -62,13 +88,18 @@ export interface Astronaut {
   shove: { speed: number; time: number } | null; // the legs are pushing right now
   tuck: { kind: Thing["kind"]; time: number } | null; // just kicked off: slips past what was kicked
   gun: { out: boolean; hook: Hook | null };
+  jet: Jet;
+  boots: Boots;
+  wrench: { out: boolean; bolt: Bolt | null; drive: number; slipped: boolean }; // drive: 1 tightens, -1 loosens
+  arm: RobotArm | null; // the one I am driving
+  latch: [boolean, boolean]; // hands that stay closed while I drive it
   tether: Line | null;
   strap: Line | null;
-  was: { tether: boolean; strap: boolean; kick: boolean; gun: boolean; trigger: boolean };
+  was: { tether: boolean; strap: boolean; kick: boolean; gun: boolean; trigger: boolean; jet: boolean; boots: boolean; wrench: boolean; arm: boolean; claw: boolean };
 }
 
 export type SimEvent = {
-  type: "catch" | "tear" | "kick" | "clip" | "unclip" | "miss" | "bonk" | "throw" | "fire" | "hook"; who: number; at: Vec; strength: number; note?: string;
+  type: "catch" | "tear" | "kick" | "clip" | "unclip" | "miss" | "bonk" | "throw" | "fire" | "hook" | "jet" | "step" | "bolt"; who: number; at: Vec; strength: number; note?: string;
 };
 
 export const EYE = v3(0, 0.6, -0.06);

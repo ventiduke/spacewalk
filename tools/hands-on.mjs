@@ -73,6 +73,28 @@ await page.keyboard.down("Space"); await wait(300); await page.keyboard.up("Spac
 check("no feet on anything, no jump", Math.abs((await me()).speed - s.speed) < 0.3);
 for (const k of ["v", "b", "l", "v", "b", "l"]) await page.keyboard.press(k);
 await page.keyboard.press("r"); await wait(150); s = await me(); check("R starts again", s.tick < 30 && s.speed < 0.1);
+// --- jet pack, grav boots, wrench and robot arm ---
+const gadget = () => page.evaluate(() => { const s = window.__game.sim, a = s.astronauts[0], r = s.space.arms[0], w = r.links[2].body.translation(); return { fuel: a.jet.fuel, feet: a.boots.feet.filter(Boolean).length, bolts: s.space.panels[0].bolts.map((b) => b.angle), wrench: a.wrench.out, on: !!a.wrench.bolt, drives: !!a.arm, closed: r.closed, held: r.held?.thing.name, claw: [w.x, w.y, w.z] }; });
+const tap = async (k, ms = 150) => { await page.keyboard.press(k); await wait(ms); };
+await page.keyboard.down("Shift"); await page.keyboard.down("d"); await wait(900); await page.keyboard.up("d"); await page.keyboard.up("Shift"); s = await me(); let g = await gadget();
+check("Shift and D: a burst of gas", s.speed > 0.8 && s.speed < 3 && g.fuel < 0.97, `${s.speed} m/s, ${Math.round(g.fuel * 100)}% left`);
+await page.keyboard.down("Shift"); await wait(1500); await page.keyboard.up("Shift"); s = await me(); check("Shift alone steadies you", s.speed < 0.15, `${s.speed} m/s`);
+await tap("r", 250); await tap("3", 1800); g = await gadget(); check("3: the boots stand on the truss", g.feet === 2);
+const x1 = (await me()).x; await page.keyboard.down("d"); await wait(2600); await page.keyboard.up("d"); await wait(600); s = await me(); check("they walk", Math.abs(s.x - x1) > 1 && (await gadget()).feet === 2, `${x1} to ${s.x}`);
+await page.screenshot({ path: "shots/walking.png" });
+await tap("3"); check("3 again: off", (await gadget()).feet === 0);
+await tap("r", 250);
+await page.evaluate(() => { const a = window.__game.sim.astronauts[0]; a.thing.body.setTranslation({ x: -0.15, y: 1.75, z: -0.6 }, true); a.view = a.viewPrev = { x: -0.24, y: 0.5, z: 0.14, w: 0.82 }; }); // beside the cabinet
+await page.mouse.down({ button: "left" }); await wait(700); await tap("2"); check("2: the wrench comes out", (await gadget()).wrench);
+await page.mouse.down({ button: "right" }); await wait(300); check("it finds a bolt", (await gadget()).on);
+await page.keyboard.down("a"); await wait(1500); await page.screenshot({ path: "shots/wrenching.png" }); await page.keyboard.up("a"); g = await gadget(); check("A loosens it", Math.min(...g.bolts) < 12, g.bolts.map((b) => b.toFixed(1)).join(", "));
+await page.mouse.up({ button: "right" }); await page.mouse.up({ button: "left" }); await tap("2");
+await tap("r", 250); await tap("4", 300); g = await gadget(); check("4: you drive the robot arm", g.drives);
+const c0 = g.claw; await page.keyboard.down("a"); await wait(2000); await page.keyboard.up("a"); g = await gadget(); check("it moves", Math.hypot(...g.claw.map((v, i) => v - c0[i])) > 1.5);
+await page.mouse.down({ button: "right" }); await wait(90); await page.mouse.up({ button: "right" }); await wait(300); check("the claw closes", (await gadget()).closed);
+await page.screenshot({ path: "shots/driving.png" });
+await tap("4"); check("4 again: leaves it", !(await gadget()).drives);
+await tap("r", 200);
 const frames = await page.evaluate(() => new Promise((done) => {
   const f = []; let last = performance.now(); const t0 = last;
   requestAnimationFrame(function go(now) { f.push(now - last); last = now; if (now - t0 < 5000) return requestAnimationFrame(go); f.sort((a, b) => a - b); done([0.5, 0.95, 0.99].map((q) => +f[Math.floor(f.length * q)].toFixed(1))); });

@@ -14,6 +14,7 @@ export function useGun(a: Astronaut, input: Input, space: Space, dt: number, eve
   const me = a.thing;
   if (input.gun && !a.was.gun) {
     a.gun.out = !a.gun.out;
+    if (a.gun.out) a.wrench.out = false;
     if (!a.gun.out && a.gun.hook) a.gun.hook = null;
   }
   a.was.gun = input.gun;

@@ -102,6 +102,19 @@ export const LOOKS: Record<string, THREE.MeshStandardMaterial> = {
   window: flat("#1a1712", 0.15, 0, { emissive: "#ffc98a", emissiveIntensity: 1.5 }), glass: flat("#10161d", 0.06, 0.6),
   gunmetal: metal("#4d5259", 0.36, 0.8),
   duck: flat("#f0be1c", 0.33), beak: flat("#e8691a", 0.5), thermos: flat("#2c7f62", 0.25, 0.6),
+  panel: made((() => {
+    const s = new Surface(512, 512, "#d6d4cb");
+    s.path([[0.035, 0.035], [0.965, 0.035], [0.965, 0.965], [0.035, 0.965]], 0.012, "#a9641f", 0.3, true);
+    s.rect(0.2, 0.68, 0.6, 0.2, "#c9c7be", -0.35, 0.02); s.text("ACCESS 12", 0.5, 0.75, 0.066, "#33383f"); s.text("4 BOLTS  M24", 0.5, 0.83, 0.036, "#8d3a20", 700);
+    for (const x of [0.12, 0.88]) for (let i = 0; i < 4; i++) s.rect(x - 0.05, 0.34 + i * 0.06, 0.1, 0.02, "#3a3e44", -0.7, 0.008);
+    return s;
+  })(), { bump: 2, dirt: worn(0.24), rough: chipped(0.45) }),
+  supply: made((() => {
+    const s = new Surface(512, 512, "#2f7a4c");
+    s.path([[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]], 0.02, "#235c39", 0.6, true);
+    s.text("N2", 0.5, 0.42, 0.34, "#f1f1ea"); s.text("JET GAS", 0.5, 0.72, 0.1, "#f1f1ea");
+    return s;
+  })(), { bump: 1.6, dirt: worn(0.24), rough: chipped(0.42) }),
   toolbox: made(label("TOOLS", "20 kg", "#a5301f", "#f0ece4"), { bump: 2, dirt: worn(0.35), rough: chipped(0.4) }),
   battery: made(label("BATTERY", "200 kg", "#c9c8c1", "#24303f", true), { bump: 2, dirt: worn(0.28), rough: chipped(0.5) }),
   tank: made((() => { // three labels round it, on wrapped insulation

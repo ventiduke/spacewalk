@@ -42,6 +42,22 @@ export const DEFAULTS = {
   hookMass: 1.6, // a heavier or faster hook kicks harder
   hookSpeed: 20,
   hookRange: 28,
+  // jet pack
+  jetForce: 330,
+  jetBurst: 0.7, // seconds before you must let go and press again
+  jetFuel: 14, // a full tank could bring you to this speed (m/s)
+  // grav boots
+  magnetRange: 1.1, // how far the soles feel a surface
+  magnetForce: 420, // the pull just before they touch
+  magnetHold: 850, // how hard you can be pulled before they let go
+  stepTime: 0.5,
+  // wrench
+  wrenchSpeed: 5, // radians a second
+  wrenchTorque: 85,
+  // robot arm
+  robotSpeed: 2,
+  robotForce: 2200, // newtons at the hand,
+  robotGrip: 4000,
   // world
   bounce: 0.25,
   stationKeeping: 1, // 1: the station slowly returns to its place. 0: it drifts off when pushed

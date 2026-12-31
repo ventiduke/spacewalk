@@ -1,8 +1,11 @@
 // The readouts: what your hands could do now, how fast you are, and what you are holding or looking at.
 import { catchSpeed, findGrip, hanging, shoulder, type Hand } from "./sim/astronaut";
+import { findBolt, TURNS } from "./sim/bolts";
+import { planted } from "./sim/boots";
 import { dist, len, sub, type Vec } from "./sim/math";
 import type { Sim } from "./sim/sim";
 import { posOf, toLocal, toWorld, velAt, type Hit, type Thing } from "./sim/space";
+import { clawOf } from "./sim/robot";
 import { TUNING } from "./sim/tuning";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -17,7 +20,7 @@ export class Hud {
   reach: (Hand["goal"])[] = [null, null];
   private wait = 0; private noteLeft = 0; private flashNow = 0;
 
-  note(text: string) { this.noteBox.textContent = text; this.noteLeft = 1.4; }
+  note(text: string) { this.noteBox.textContent = text; this.noteLeft = Math.max(1.4, text.length * 0.055); }
   flash(strength: number) { this.flashNow = Math.max(this.flashNow, strength); }
 
   private row(name: string, value: string) {
@@ -48,7 +51,15 @@ export class Hud {
     a.hands.forEach((h, i) => {
       let look = "";
       this.reach[i] = null;
-      if (i === 1 && a.gun.out) look = a.tether ? "held" : a.gun.hook ? "stun" : "gun";
+      if (a.arm) {
+        const claw = i === 1 && !a.arm.closed ? sim.space.nearest(clawOf(a.arm), 0.5, (t, p) => t !== a.arm!.base && !a.arm!.links.includes(t) && !p.ghost) : null;
+        if (claw) this.reach[i] = { thing: claw.thing, local: toLocal(claw.thing, claw.point) };
+        look = i === 1 ? (a.arm.held ? "held" : claw ? "clean" : "") : a.latch[0] ? "held" : "";
+      } else if (i === 1 && a.wrench.out) {
+        const bolt = a.wrench.bolt ?? findBolt(a, sim.space);
+        if (bolt) this.reach[i] = { thing: bolt.panel.thing, local: bolt.local };
+        look = a.wrench.bolt ? "held" : bolt ? "clean" : "";
+      } else if (i === 1 && a.gun.out) look = a.tether ? "held" : a.gun.hook ? "stun" : "gun";
       else if (h.stun > 0) look = "stun";
       else if (h.state === "gripped") look = h.stretch > TUNING.tearStretch * 0.5 ? "held strain" : "held";
       else {
@@ -68,7 +79,12 @@ export class Hud {
     this.row("Distance", hit ? `${dist(hit.point, toWorld(me, shoulder(0))).toFixed(1)} m` : "–");
     this.row("Its speed past you", hit ? `${len(sub(velAt(me, posOf(me)), velAt(hit.thing, hit.point))).toFixed(1)} m/s` : "–");
 
+    this.row("Jet gas", `${Math.round(a.jet.fuel * 100)}%${a.jet.filling ? ", filling" : ""}`);
+
     const text: string[] = [];
+    if (a.arm) text.push("Robot arm: W A S D, Q and E move the hand, the mouse points it", `Right button ${a.arm.closed ? "opens" : "closes"} the claw, wheel turns it, V changes the view, 4 leaves`, `Motors ${Math.round(Math.min(1, a.arm.load) * 100)}%${a.arm.held ? `, holding ${a.arm.held.thing.name}, ${kg(a.arm.held.thing.mass)}` : ""}`);
+    if (a.wrench.out) { const b = a.wrench.bolt; text.push(b ? `Wrench: A loosens, D tightens. Bolt ${Math.round((b.angle / TURNS) * 100)}% tight` : "Wrench: hold the right button at a bolt"); }
+    if (a.boots.on) text.push(planted(a) ? "Grav boots: W A S D walks, Space jumps off" : "Grav boots: on, nothing under them");
     if (a.gun.out) text.push(a.tether ? "Grapple gun: right button lets go of the line" : a.gun.hook ? "Grapple gun: hook on its way" : "Grapple gun: right button fires");
     if (a.tether) text.push(`Tether to ${a.tether.b.thing.name}: ${a.tether.length.toFixed(1)} m${a.tether.tension > 20 ? `, pulling ${Math.round(a.tether.tension / 10) * 10} N` : ", slack"}`);
     if (a.strap) text.push(`Strap on ${a.strap.b.thing.name}`);
