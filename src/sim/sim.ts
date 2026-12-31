@@ -42,6 +42,7 @@ export class Sim {
     }
     const input = this.astronauts.map((a, i) => operate(a, inputs[i] ?? idle(), this.space, STEP, this.events));
     this.astronauts.forEach((a, i) => control(a, input[i], this.space, STEP, this.events));
+    this.space.settle();
     this.fault.tick(STEP, this.events);
     this.job?.tick(this, this.events);
     const h = STEP / SUBSTEPS;

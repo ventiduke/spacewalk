@@ -128,14 +128,3 @@ test("a rail on that wall can be held, a thin brace or a box cannot", () => {
 test("hands do not reach through a wall to a rail behind it", () => {
   expect(held(wall([part("capsule", v3(0.035, 1.5), v3(0, 0, -0.46), "rail", { rot: axisAngle(v3(0, 0, 1), Math.PI / 2), handhold: true })]).a)).toBe(false);
 });
-
-test("letting go of a toolbox while pressing forward throws it, and throws you back", () => {
-  const sim = new Sim(), a = sim.addAstronaut("a", v3());
-  const b = box(sim, 20, v3(0, 0.3, -0.8), 0.3);
-  ready(sim);
-  run(sim, 60, press({ grip: [false, true] }));
-  run(sim, 5, press({ moveZ: 1, grip: [false, true] }));
-  run(sim, 2, press({ moveZ: 1 }));
-  expect(-b.body.linvel().z).toBeGreaterThan(4);
-  expect(a.thing.body.linvel().z).toBeGreaterThan(0.5);
-});

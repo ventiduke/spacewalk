@@ -42,7 +42,8 @@ export function drawParts(parts: Part[]): THREE.Group {
     const merged = mergeGeometries(pieces.map((g) => (g.index ? g.toNonIndexed() : g)));
     if (!merged) throw new Error(`could not merge ${look}`);
     const mesh = new THREE.Mesh(merged, LOOKS[look] ?? LOOKS.test);
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true;
+    mesh.castShadow = look !== "beacon"; // too small to matter
     group.add(mesh);
   }
   return group;

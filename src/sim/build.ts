@@ -82,7 +82,7 @@ export function anchor(at: Vec, out: Vec): Part[] {
     part("box", v3(0.4, 0.4, 0.035), spot(0, 0, 0.018), "anchor", { rot, clip: true }),
     part("torus", v3(0.105, 0.019), spot(0, 0, 0.09), "rail", { ghost: true, rot }),
     { ...tube(spot(-0.06, 0, 0.17), spot(0.06, 0, 0.17), 0.035, "rail", { handhold: true, clip: true }), unseen: true },
-    part("box", v3(0.09, 0.07, 0.05), spot(0, 0, 0.05), "gunmetal", { rot, ghost: true }),
+    part("box", v3(0.09, 0.07, 0.05), spot(0, 0, 0.05), "strut", { rot, ghost: true }),
     ...[[-1, -1], [1, 1]].map(([x, y]) => part("sphere", v3(0.022), spot(x * 0.165, y * 0.165, 0.04), "beacon", { ghost: true })),
   ];
 }

@@ -1,18 +1,19 @@
 // The first job: fetch the new control unit from its rack on truss B, carry it to the faulty thruster on truss A, and bolt it down.
 // Then the thruster stops shoving the station.
 import { CARRY_LIMIT, type SimEvent } from "./crew";
-import { addSeat, fasten, TURNS, type Panel } from "./bolts";
+import { addSeat, drawIn, TURNS, type Panel } from "./bolts";
 import { release } from "./hands";
-import { dist, len, qconj, qmul, sub, toRotVec, v3, type Quat, type Vec } from "./math";
-import { KIND_BIT, part, posOf, RAPIER, rotOf, toWorld, velAt, type Space, type Thing } from "./space";
+import { unclip } from "./load";
+import { dist, len, qmul, sub, v3, type Quat, type Vec } from "./math";
+import { part, posOf, RAPIER, rotOf, toWorld, velAt, type Space, type Thing } from "./space";
 import type { Sim } from "./sim";
 import { STEP } from "./sim";
 import { tube } from "./build";
 
 export type Stage = "fetch" | "carry" | "bolt" | "done";
 const CATCH = 0.9; // this close, the frame draws the unit in
+const REACH = 1.7; // or this close to someone who carries it
 const LOST = 60; // this far from its rack, a new one is put there
-const HALF_TURN: Quat = { x: 0, y: 1, z: 0, w: 0 };
 export interface Place { host: Thing; at: Vec; rot: Quat }
 
 export class Job {
@@ -35,6 +36,7 @@ export class Job {
     });
     if (this.unit.mass >= CARRY_LIMIT) throw new Error("the control unit must be light enough to carry");
     this.seat = addSeat(space, this.unit, dock.host, dock.at, dock.rot, 0.62, 0.5);
+    this.seat.snaps = true;
     this.stow();
   }
 
@@ -57,42 +59,30 @@ export class Job {
     const { unit, seat, space } = this, say = (note: string, strength = 0.5) => events.push({ type: "job", who: -1, at: posOf(unit), strength, note });
     this.time += STEP;
     this.rest -= STEP;
-    const hands = sim.astronauts.flatMap((a) => a.hands).filter((h) => h.state === "gripped" && h.thing === unit), claws = space.arms.filter((r) => r.held?.thing === unit), lines = sim.astronauts.filter((a) => a.tether?.b.thing === unit);
+    const hands = sim.astronauts.flatMap((a) => a.hands).filter((h) => h.state === "gripped" && h.thing === unit), claws = space.arms.filter((r) => r.held?.thing === unit), lines = sim.astronauts.filter((a) => a.tether?.b.thing === unit), loads = sim.astronauts.filter((a) => a.load?.thing === unit), taken = hands.length + claws.length + loads.length;
 
-    if (this.clamp && (hands.length || claws.length)) {
+    if (this.clamp && taken) {
       space.world.removeImpulseJoint(this.clamp, true);
       this.clamp = null;
-      say("You have the control unit. Take it to the thruster");
+      say(loads.length ? "The control unit is on your back. Take it to the thruster" : "You have the control unit. Take it to the thruster");
     }
     if (seat.joint) {
+      if (this.stage !== "bolt") say("It clicks into the frame. Now the wrench: tighten its 4 bolts");
       this.stage = this.tight === seat.bolts.length ? "done" : "bolt";
       if (this.stage === "done") { sim.fault.repair(); say("Job done! The thruster is repaired", 1); }
       return;
     }
-    const goal = toWorld(seat.host, seat.at), off = dist(posOf(unit), goal);
-    if (seat.caught) {
-      const turn = toRotVec(qmul(qmul(rotOf(seat.host), seat.rot), qconj(rotOf(unit))));
-      if (off < 0.03 && len(turn) < 0.05) { this.pass(true); fasten(space, seat); seat.caught = false; this.stage = "bolt"; say("It clicks into the frame. Now the wrench: tighten its 4 bolts"); return; }
-      if (off > CATCH * 2) { this.pass(true); seat.caught = false; }
-    } else if (this.rest <= 0 && !this.clamp && off < CATCH && len(sub(unit.body.linvel(), velAt(seat.host, goal))) < 3) {
-      // It fits both ways round: take the nearer one. The frame takes over from whoever holds it.
-      const angle = (q: Quat) => len(toRotVec(qmul(qmul(rotOf(seat.host), q), qconj(rotOf(unit))))), other = qmul(seat.rot, HALF_TURN);
-      if (angle(other) < angle(seat.rot)) seat.rot = other;
-      seat.caught = true;
-      this.pass(false);
+    const goal = toWorld(seat.host, seat.at), near = loads.length ? Math.min(...loads.map((a) => dist(posOf(a.thing), goal))) - (REACH - CATCH) : dist(posOf(unit), goal);
+    if (!seat.caught && this.rest <= 0 && !this.clamp && near < CATCH && len(sub(unit.body.linvel(), velAt(seat.host, goal))) < 3) { // the frame takes over from whoever has it
       for (const h of hands) { release(h); h.needsRelease = true; }
       for (const r of claws) { r.held = null; r.closed = false; }
       for (const a of lines) a.tether = null;
+      for (const a of loads) unclip(a, space);
+      drawIn(space, seat);
     }
     if (this.stage === "bolt") this.rest = 2; // it was taken out again
-    this.stage = this.clamp || !(hands.length || claws.length || lines.length || seat.caught) ? "fetch" : "carry";
-    if (!hands.length && !lines.length && !claws.length && dist(posOf(unit), posOf(this.rack.host)) > LOST) { this.stow(); say("The control unit is lost in space. There is a new one in the rack"); }
-  }
-
-  /** While the frame draws it in, it may not catch on the station. */
-  private pass(solid: boolean) {
-    const b = this.unit.body;
-    for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups((KIND_BIT.loose << 16) | (solid ? 0xffff : 0xffff & ~KIND_BIT.station));
+    this.stage = this.clamp || !(taken || lines.length || seat.caught) ? "fetch" : "carry";
+    if (!taken && !lines.length && dist(posOf(unit), posOf(this.rack.host)) > LOST) { this.stow(); say("The control unit is lost in space. There is a new one in the rack"); }
   }
 }
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;

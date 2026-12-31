@@ -64,6 +64,8 @@ export function createYard(seed: number): Sim {
       ...deck(v3(1.7, 0.905, 0.72), v3(8, 0.045, 1.1)), ...deck(v3(-5.9, 0.905, -0.72), v3(3.2, 0.045, 1.1)),
       ...cabinet(v3(-1.1, 0.96, -0.95)), part("box", v3(0.5, 0.42, 0.42), v3(-2.9, 1.03, 0.62), "supply"), part("cylinder", v3(0.42, 0.3), v3(6.6, 0.95, -0.75), "casing"),
       ...truss(16, 0.8, 10), ...[main, module, work].flatMap((r) => r.parts), ...ladder(1, 7.2, 1.02, 0.8), ...mast,
+      // One orange bar in the widest gap, where walkway and cabinet cover the tubes: hands get across, the strap does not.
+      tube(v3(-2, 1.08, 0), v3(-1, 1.08, 0), 0.03, "ladder", { handhold: true }), ...[-1.95, -1.05].map((x) => post(v3(x, 1.08, 0), v3(x, 0.9, 0.2))),
       ...anchor(v3(-3.2, 0.8, -0.87), v3(0, 0, -1)), ...anchor(v3(7.7, -0.8, -0.87), v3(0, 0, -1)), ...anchor(v3(-5.6, 0.8, 0.87), v3(0, 0, 1)), ...anchor(v3(1.6, -0.87, 0.8), v3(0, -1, 0)),
       ...plate(DOCK), tube(v3(DOCK.x + 0.4, 0.93, DOCK.z), v3(7.3, 0.93, DOCK.z), 0.03, "dark", { ghost: true }),
       ...locker(v3(-2.4, 0.15, 1.05), v3(1.1, 0.8, 0.45), v3(0, 0, 1)), ...locker(v3(-5.6, -0.2, 1.05), v3(0.8, 0.6, 0.45), v3(0, 0, 1), true),

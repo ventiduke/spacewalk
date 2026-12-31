@@ -36,7 +36,7 @@ export function addRobotArm(space: Space, base: Thing, root: Vec, tip: Vec): Rob
   const hand = link("Robot hand", 95, mad(wrist, rotate(aim, v3(0, 1, 0)), 0.3), aim, [
     part("cylinder", v3(0.17, 0.4), v3(0, 0, 0), "casing"), part("cylinder", v3(0.21, 0.12), v3(0, 0.24, 0), "gunmetal"), part("sphere", v3(0.2), v3(0, -0.28, 0), "band", { ghost: true }),
     part("box", v3(0.12, 0.14, 0.12), v3(0, 0.12, 0.22), "dark", { ghost: true }), part("cylinder", v3(0.04, 0.03), v3(0, 0.2, 0.22), "glass", { ghost: true }),
-    ...[-1, 1].map((s) => part("capsule", v3(0.024, 0.24), v3(s * 0.27, -0.02, 0), "ladder", { handhold: true })), part("box", v3(0.54, 0.05, 0.05), v3(0, -0.1, 0), "strut", { ghost: true }),
+    ...[-1, 1].map((s) => part("capsule", v3(0.024, 0.24), v3(s * 0.27, -0.02, 0), "ladder", { handhold: true })), part("box", v3(0.54, 0.05, 0.05), v3(0, -0.1, 0), "gunmetal", { ghost: true }),
   ]);
   const join = (p: Thing, from: Vec, c: Thing, to: Vec) => {
     const j = space.world.createImpulseJoint(RAPIER.JointData.spherical(from, to), p.body, c.body, true);

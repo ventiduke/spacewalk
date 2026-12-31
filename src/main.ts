@@ -13,7 +13,7 @@ import { SPACEPLANE, SUITS } from "./draw/workshop";
 import { Hud } from "./hud";
 import { options } from "./options";
 import { createPanel } from "./panel";
-import { CAMERA, cameraPull, EYE, handAt, HARNESS, idle, pushLine, type Input } from "./sim/astronaut";
+import { CAMERA, cameraPivot, cameraPull, EYE, lookAround, upFor, handAt, HARNESS, idle, pushLine, type Input } from "./sim/astronaut";
 import { curious } from "./sim/bot";
 import { createRng } from "./rng";
 import { type Line } from "./sim/lines";
@@ -178,12 +178,17 @@ function setPlaying(on: boolean) {
   start.hidden = on || !options.hud || options.auto || options.freeze !== null || !!options.cam;
   if (!on) { keys.clear(); mouse.left = mouse.right = false; mouse.x = mouse.y = 0; }
 }
-start.addEventListener("click", async () => {
-  if (button.disabled) return;
-  try { await renderer.domElement.requestPointerLock(); } catch { /* no lock here: the mouse still works inside the window */ }
-  setPlaying(true);
-});
-document.addEventListener("pointerlockchange", () => setPlaying(!!document.pointerLockElement));
+const locked = () => document.pointerLockElement === renderer.domElement;
+let asking = 0;
+/** The mouse must stay with the game, or looking around stops at the edge of the window. Browsers refuse for a second after Esc, so ask again. */
+async function capture() {
+  const mine = ++asking;
+  for (let i = 0; i < 8 && playing && !locked() && mine === asking; i++) {
+    try { await renderer.domElement.requestPointerLock(); return; } catch { await new Promise((r) => setTimeout(r, 250)); }
+  }
+}
+start.addEventListener("click", () => { if (button.disabled) return; setPlaying(true); capture(); });
+document.addEventListener("pointerlockchange", () => { if (locked()) setPlaying(true); else setPlaying(false); });
 addEventListener("blur", () => setPlaying(false));
 addEventListener("contextmenu", (e) => e.preventDefault());
 addEventListener("keydown", (e) => {
@@ -201,12 +206,17 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyH") { const h = document.getElementById("hud")!; h.hidden = !h.hidden; }
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("mousedown", (e) => { if (playing && e.target instanceof HTMLCanvasElement) { if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; } });
+addEventListener("mousedown", (e) => { if (playing && e.target instanceof HTMLCanvasElement) { if (!locked()) capture(); if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; } });
 addEventListener("mouseup", (e) => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
-addEventListener("mousemove", (e) => {
-  if (!playing || Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; // some browsers jump now and then
-  mouse.x += e.movementX * 0.0021 * view.sensitivity;
-  mouse.y += e.movementY * 0.0021 * view.sensitivity;
+addEventListener("pointermove", (e) => {
+  if (!playing) return;
+  // One event can hold many small moves, more of them when frames are slow, so a quick flick must not look like an error.
+  const moves = e.getCoalescedEvents?.() ?? [];
+  for (const m of moves.length ? moves : [e]) {
+    if (Math.abs(m.movementX) > 500 || Math.abs(m.movementY) > 500) continue; // some browsers jump now and then
+    mouse.x += m.movementX * 0.0021 * view.sensitivity;
+    mouse.y += m.movementY * 0.0021 * view.sensitivity;
+  }
 });
 addEventListener("wheel", (e) => { if (playing) mouse.wheel += -Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 100) * 0.8; }, { passive: true });
 
@@ -219,7 +229,7 @@ function readInput(): Input {
     moveX: down("KeyD") - down("KeyA"), moveZ: down("KeyW") - down("KeyS"), roll: down("KeyE") - down("KeyQ"),
     grip: [mouse.left, mouse.right], kick: keys.has("Space"),
     tether: taps.has("KeyT"), strap: taps.has("KeyF"), gun: taps.has("KeyG") || taps.has("Digit1"), reel: mouse.wheel + down("KeyX") * 0.06,
-    jet: keys.has("ShiftLeft") || keys.has("ShiftRight"), wrench: taps.has("Digit2"), boots: taps.has("Digit3"), arm: taps.has("Digit4"),
+    jet: keys.has("ShiftLeft") || keys.has("ShiftRight"), wrench: taps.has("Digit2"), drop: taps.has("KeyC"), boots: taps.has("Digit3"), arm: taps.has("Digit4"),
   };
   mouse.x = mouse.y = mouse.wheel = 0;
   taps.clear();
@@ -240,6 +250,7 @@ const CAMERAS: Record<string, { at: [number, number, number]; to: [number, numbe
   dave: { at: [-1.2, 3.9, -2], to: [-2.4, 3.0, -4.6] },
 };
 const eye = new THREE.Vector3(), pos = new THREE.Vector3(), rot = new THREE.Quaternion(), look = new THREE.Quaternion(), extra = new THREE.Quaternion();
+const shoulderAt = new THREE.Vector3(CAMERA.side, CAMERA.up, 0);
 let drawn = 0, shake = 0, near: number[] | null = null, nearWho = 0;
 
 function draw(alpha: number, dt: number) {
@@ -253,8 +264,9 @@ function draw(alpha: number, dt: number) {
     world.position.set(0, 0, 0); world.quaternion.identity();
     look.copy(Q(a.viewPrev)).slerp(Q(a.view), alpha);
     if (i === 0) {
-      extra.setFromEuler(new THREE.Euler(-mouse.y, -mouse.x, 0, "YXZ")); // mouse movement not yet seen by the simulation
-      look.multiply(extra);
+      // mouse movement not yet seen by the simulation
+      if (a.first) look.multiply(extra.setFromEuler(new THREE.Euler(-mouse.y, -mouse.x, 0, "YXZ")));
+      else look.copy(Q(lookAround({ x: look.x, y: look.y, z: look.z, w: look.w }, upFor(a), mouse.x, mouse.y)));
     }
     const grips = a.hands.map((h) => {
       const o = h.thing && placed.get(h.thing);
@@ -262,7 +274,7 @@ function draw(alpha: number, dt: number) {
     });
     const remote = i === 0 && a.arm && !ownView ? a.arm : null, first = i === 0 && helmet && !options.cam && !remote;
     if (i === 0) a.first = first;
-    suits[i].update(a, sim.space, pos, rot, look, grips, alpha, dt, first);
+    suits[i].update(a, sim.space, pos, rot, look, grips, alpha, dt, first || (i === 0 && !options.cam && !near && !remote && back < 0.75)); // squeezed against a wall, look past myself
     if (i > 0) return;
     drawMarks(alpha, dt);
     const push = V(a.jet.push), force = push.length(), blow = force > 5 && a.jet.mode !== "off";
@@ -279,9 +291,12 @@ function draw(alpha: number, dt: number) {
       camera.position.copy(side).addScaledVector(away, hit ? Math.max(0.5, side.distanceTo(V(hit.point)) - 0.3) : 4.2);
     } else if (helmet) camera.position.copy(eye);
     else {
-      const room = cameraPull(a, sim.space, pos, look);
-      back = room < back ? room : back + (room - back) * (1 - Math.exp(-4 * dt)); // in at once, out slowly
-      camera.position.copy(pos).add(new THREE.Vector3(CAMERA.side * Math.min(1, back / 1.5), CAMERA.up, back).applyQuaternion(look));
+      const at = { x: pos.x, y: pos.y, z: pos.z }, turned = { x: look.x, y: look.y, z: look.z, w: look.w };
+      const room = cameraPull(sim.space, at, turned);
+      back += (room - back) * (1 - Math.exp(-(room < back ? 22 : 3.5) * dt)); // in quickly, out slowly, never in one jump
+      const beside = V(cameraPivot(sim.space, at, turned)).sub(pos).applyQuaternion(extra.copy(look).invert());
+      shoulderAt.lerp(beside, 1 - Math.exp(-14 * dt));
+      camera.position.copy(shoulderAt).add(new THREE.Vector3(0, 0, back)).applyQuaternion(look).add(pos);
     }
     if (view.shake && shake > 0.001) {
       const t = performance.now() / 1000;

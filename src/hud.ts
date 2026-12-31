@@ -107,6 +107,7 @@ export class Hud {
     if (a.boots.on) text.push(planted(a) ? "Grav boots: W A S D walks, Space jumps off" : "Grav boots: on, but no flat metal under them. Look for tread plates");
     if (a.gun.out) text.push(a.tether ? "Grapple gun: right button lets go of the line" : a.gun.hook ? "Grapple gun: hook on its way" : a.gun.charges < 1 ? "Grapple gun: empty. A green box reloads it" : `Grapple gun: right button fires, ${a.gun.charges} left. The hook holds on yellow and on small things`);
     if (a.tether) text.push(`Tether to ${a.tether.b.thing.name}: ${a.tether.length.toFixed(1)} m${a.tether.tension > 20 ? `, pulling ${Math.round(a.tether.tension / 10) * 10} N` : ", slack"}`);
+    if (a.load) text.push(`On your back: ${a.load.thing.name}, ${kg(a.load.thing.mass)}. C lets go, W and C throws`);
     if (a.strap) text.push(`Strap on ${a.strap.b.thing.name}`);
     const far = len(posOf(me));
     if (far > 45) text.push(`${Math.round(far)} m from the station. R starts again`);

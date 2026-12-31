@@ -1,4 +1,5 @@
 // The jet pack: cold gas in short bursts. What pushes you is the gas flying off the other way, and it pushes what it hits.
+import { balance } from "./load";
 import { type Astronaut, type Input, type SimEvent } from "./crew";
 import { dist, len, limit, mul, norm, qconj, qmul, rotate, solve3, sub, toRotVec, v3 } from "./math";
 import { invInertia, posOf, rotOf, spring, toWorld, velAt, type Space } from "./space";
@@ -30,13 +31,13 @@ export function pushJet(a: Astronaut, space: Space, h: number) {
   let kick = mul(j.dir, TUNING.jetForce * h);
   if (j.mode === "steady") { // stop beside what I look at
     const p = posOf(me), v = a.aim.hit ? sub(me.body.linvel(), velAt(a.aim.hit.thing, p)) : { ...me.body.linvel() };
-    kick = limit(mul(v, -me.mass * (1 - Math.exp(-h / 0.12))), TUNING.jetForce * h);
+    kick = limit(mul(v, -(me.mass + (a.load?.thing.mass ?? 0)) * (1 - Math.exp(-h / 0.12))), TUNING.jetForce * h);
   }
   // Small side jets turn me to face where I look.
   const k = spring(5, 1, h), off = limit(toRotVec(qmul(a.pose, qconj(rotOf(me)))), 1);
   const turn = limit(solve3((x) => invInertia(me, x), sub(mul(off, k.pull), mul(me.body.angvel(), k.drag))), TUNING.jetForce * 0.22 * h);
   const size = len(kick);
-  me.body.applyImpulse(kick, true);
+  me.body.applyImpulseAtPoint(kick, balance(a), true);
   me.body.applyTorqueImpulse(turn, true);
   j.fuel = Math.max(0, j.fuel - (size + len(turn) * 0.6) / (me.mass * TUNING.jetFuel));
   j.gone = sub(j.gone, kick);

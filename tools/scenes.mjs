@@ -31,9 +31,10 @@ const SCENES = {
   aimhook: { play: [[1, { gun: true }], [40, { lookX: -0.0035 }]] },
   rack: { at: [0.5, -2.6, -12.6], play: [[40, {}]] }, taken: { at: [0.5, -2.6, -12.8], play: [[60, { grip: [false, true] }]] },
   frame: { at: [5.5, 1.7, 1.9], play: [[40, { lookY: 0.012 }]] }, seated: { at: [5.5, 1.7, 1.9], seat: true, play: [[90, { lookY: 0.006 }]] },
+  back: { at: [0.5, -2.6, -12.8], near: [1.6, 0.4, 2.3], play: [[40, { grip: [false, true] }], [60, {}]] }, backview: { at: [0.5, -2.6, -12.8], play: [[40, { grip: [false, true] }], [60, {}], [60, { grip: [true, true] }]] }, circles: { play: [[600, { circle: true }]] },
   debug: { debug: true, play: [HOLD, [60, { grip: BOTH, kick: true }]] },
 };
-const IDLE = { lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0, jet: false, boots: false, wrench: false, arm: false };
+const IDLE = { lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0, jet: false, boots: false, wrench: false, drop: false, arm: false };
 
 let browser;
 for (const channel of ["msedge", "chrome"]) try { browser = await chromium.launch({ channel, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] }); break; } catch { /* try the next */ }
@@ -59,7 +60,7 @@ for (const [name, s] of Object.entries(SCENES)) {
     if (s.seat) { const j = sim.job, u = j.unit.body; j.clamp && (sim.space.world.removeImpulseJoint(j.clamp, true), j.clamp = null); u.setTranslation({ x: 6.5, y: 1.2, z: 0.7 }, true); u.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); u.setLinvel({ x: 0, y: 0, z: 0 }, true); }
     if (s.surge) sim.fault.start(true, { x: 0.3, y: -0.2, z: 0.93 });
     for (const [ticks, input] of s.play ?? [[60, {}]]) for (let i = 0; i < ticks; i++) {
-      sim.step([{ ...IDLE, ...input }]);
+      sim.step([{ ...IDLE, ...input, ...(input.circle ? { lookX: Math.cos(i / 19) * 0.04, lookY: Math.sin(i / 19) * 0.03 } : {}) }]);
       seen.push(...sim.events.map((e) => e.type));
       if (i % 3 === 0) await new Promise(requestAnimationFrame);
     }

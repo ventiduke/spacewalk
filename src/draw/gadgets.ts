@@ -1,5 +1,6 @@
 // The moving bits of the gadgets: jet gas, bolts, the wrench and the robot arm's claw.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { TURNS, type Panel } from "../sim/bolts";
 import type { Fault } from "../sim/fault";
 import type { RobotArm } from "../sim/robot";
@@ -57,18 +58,18 @@ export function drawThruster(fault: Fault) {
 }
 
 const HEX = new THREE.CylinderGeometry(0.03, 0.03, 0.028, 6).translate(0, 0.018, 0), WASHER = new THREE.CylinderGeometry(0.042, 0.042, 0.006, 20).translate(0, 0.004, 0), SHAFT = new THREE.CylinderGeometry(0.013, 0.013, 0.06, 8).translate(0, -0.02, 0);
+const BOLT = mergeGeometries([HEX, SHAFT])!; // one piece each, because every piece costs time to draw
 const MARK = new THREE.BoxGeometry(0.008, 0.004, 0.026).translate(0, 0.033, 0.013);
 /** Four bolt heads on a panel. They rise as they come loose. */
 export function drawBolts(p: Panel) {
   const bolts = p.bolts.map((b) => {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(HEX.clone(), LOOKS.gunmetal), new THREE.Mesh(SHAFT.clone(), LOOKS.gunmetal), new THREE.Mesh(MARK.clone(), LOOKS.rail));
+    g.add(new THREE.Mesh(BOLT.clone(), LOOKS.gunmetal), new THREE.Mesh(MARK.clone(), LOOKS.rail));
     g.position.set(b.local.x, b.local.y - 0.005, b.local.z);
     return g;
   });
   const group = new THREE.Group();
-  p.bolts.forEach((b) => { const w = new THREE.Mesh(WASHER.clone(), LOOKS.ladder); w.position.set(b.local.x, b.local.y - 0.005, b.local.z); group.add(w); });
-  group.add(...bolts);
+  group.add(new THREE.Mesh(mergeGeometries(p.bolts.map((b) => WASHER.clone().translate(b.local.x, b.local.y - 0.005, b.local.z)))!, LOOKS.ladder), ...bolts);
   group.traverse((o) => { if (o instanceof THREE.Mesh) o.receiveShadow = true; });
   return { group, update: () => p.bolts.forEach((b, i) => { bolts[i].rotation.y = -b.angle; bolts[i].position.y = b.local.y - 0.005 + (1 - b.angle / TURNS) * 0.032; }) };
 }

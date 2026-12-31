@@ -2,6 +2,7 @@
 import { add, dot, len, mad, mul, norm, rotate, sub, v3, type Quat, type Vec } from "./math";
 import type { Line } from "./lines";
 import type { Bolt } from "./bolts";
+import type { Load } from "./load";
 import type { RobotArm } from "./robot";
 import { posOf, toWorld, type Hit, type Part, type Space, type Thing } from "./space";
 
@@ -21,9 +22,10 @@ export interface Input {
   jet: boolean; // held: a burst the way the keys point, or with no keys, steady yourself
   boots: boolean; // grav boots on or off
   wrench: boolean; // take out or put away
+  drop: boolean; // let go of what is clipped to my back, or with "forward", throw it
   arm: boolean; // take or leave the robot arm's remote control
 }
-export const idle = (): Input => ({ lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0, jet: false, boots: false, wrench: false, arm: false });
+export const idle = (): Input => ({ lookX: 0, lookY: 0, moveX: 0, moveZ: 0, roll: 0, grip: [false, false], kick: false, tether: false, strap: false, gun: false, reel: 0, jet: false, boots: false, wrench: false, drop: false, arm: false });
 
 export interface Hand {
   side: -1 | 1;
@@ -95,9 +97,10 @@ export interface Astronaut {
   wrench: { out: boolean; bolt: Bolt | null; drive: number; slipped: boolean }; // drive: 1 tightens, -1 loosens
   arm: RobotArm | null; // the one I am driving
   latch: [boolean, boolean]; // hands that stay closed while I drive it
+  load: Load | null; // clipped to my back
   tether: Line | null;
   strap: Line | null;
-  was: { tether: boolean; strap: boolean; kick: boolean; gun: boolean; trigger: boolean; jet: boolean; boots: boolean; wrench: boolean; arm: boolean; claw: boolean };
+  was: { tether: boolean; strap: boolean; kick: boolean; gun: boolean; trigger: boolean; jet: boolean; boots: boolean; wrench: boolean; arm: boolean; claw: boolean; drop: boolean };
 }
 
 export type SimEvent = {
@@ -136,11 +139,17 @@ export const hanging = (a: Astronaut): Hand | null => {
 };
 export const isHanging = holds;
 
-/** The camera behind the shoulder. Big solid things push it closer; it sees past thin ones. */
+/** The camera behind the shoulder. Big solid things push it closer; it sees past thin and small ones. */
 export const CAMERA = { side: 0.6, up: 0.75, back: 3.3 };
-export function cameraPull(a: Astronaut, space: Space, body: Vec, view: Quat): number {
-  const pivot = add(body, rotate(view, v3(CAMERA.side, CAMERA.up, 0))), back = rotate(view, v3(0, 0, 1));
-  const big = (t: Thing, p: Part) => t.owner < 0 && Math.max(p.size.x, p.size.z) > 0.85;
+const big = (t: Thing, p: Part) => t.owner < 0 && !p.ghost && Math.max(p.size.x, p.size.z) * (p.shape === "box" ? 1 : 2) > 1.4;
+/** The point it turns around, beside my head. Closer to me when a wall is in the way. */
+export function cameraPivot(space: Space, body: Vec, view: Quat): Vec {
+  const head = add(body, rotate(view, v3(0, 0.45, 0))), at = add(body, rotate(view, v3(CAMERA.side, CAMERA.up, 0))), out = sub(at, head), far = len(out);
+  const hit = space.sweep(head, mul(out, 1 / far), 0.2, far, big);
+  return hit ? mad(head, out, Math.max(0, dot(sub(hit.point, head), out) / far - 0.22) / far) : at;
+}
+export function cameraPull(space: Space, body: Vec, view: Quat): number {
+  const pivot = cameraPivot(space, body, view), back = rotate(view, v3(0, 0, 1));
   const hit = space.sweep(pivot, back, 0.2, CAMERA.back, big);
   return hit ? Math.max(0.5, dot(sub(hit.point, pivot), back) - 0.15) : CAMERA.back;
 }
@@ -148,7 +157,7 @@ export function cameraPull(a: Astronaut, space: Space, body: Vec, view: Quat): n
 /** Follows the crosshair from the camera to the first thing beyond my own body. */
 export function findAim(a: Astronaut, space: Space): { point: Vec; hit: Hit | null } {
   const dir = lookDir(a), body = posOf(a.thing);
-  const from = a.first ? eyeOf(a) : add(body, rotate(a.view, v3(CAMERA.side, CAMERA.up, -0.1)));
+  const from = a.first ? eyeOf(a) : mad(cameraPivot(space, body, a.view), dir, 0.1);
   const hit = space.sweep(from, dir, 0.05, 45, (t) => t.owner !== a.index && !a.hands.some((h) => h.carry && h.thing === t)); // past what I carry
   return { hit, point: hit ? hit.point : mad(from, dir, 45) };
 }

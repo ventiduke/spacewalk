@@ -8,6 +8,7 @@ import {
   add, clamp, cross, dist, dot, len, limit, mad, mix, mul, norm, qconj, qmul, rotate, smoothstep, solve3, sub, toRotVec, unrotate, v3, type Vec,
 } from "./math";
 import { wrenchHand } from "./bolts";
+import { canClip, clipOn } from "./load";
 import { planted } from "./boots";
 import { linePoints, pathLength, pointOnLine, solveLine, type Line } from "./lines";
 import { comOf, invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Part, type RAPIER, type Space, type Thing } from "./space";
@@ -60,7 +61,7 @@ export function moveHands(a: Astronaut, input: Input, space: Space, dt: number, 
     const target = h.goal ? sub(toWorld(h.goal.thing, h.goal.local), p) : armed && a.wrench.bolt ? sub(wrenchHand(a.wrench.bolt, a).grip, p) : restingPlace(a, h, armed);
     const step = sub(target, h.rel);
     h.rel = add(h.rel, limit(step, (h.goal ? HAND_SPEED : 5) * dt));
-    if (h.goal && dist(target, h.rel) < 0.06) tryGrip(a, h, h.goal.thing, toWorld(h.goal.thing, h.goal.local), events);
+    if (h.goal && dist(target, h.rel) < 0.06) tryGrip(a, h, h.goal.thing, toWorld(h.goal.thing, h.goal.local), space, events);
   }
 }
 
@@ -206,11 +207,12 @@ export function catchSpeed(a: Astronaut, thing: Thing, at: Vec): number {
   return len(sub(velAt(a.thing, at), velAt(thing, at))) / clamp(Math.sqrt(a.thing.mass / pair), 1, 2.5);
 }
 
-function tryGrip(a: Astronaut, h: Hand, thing: Thing, at: Vec, events: SimEvent[]) {
+function tryGrip(a: Astronaut, h: Hand, thing: Thing, at: Vec, space: Space, events: SimEvent[]) {
   thing = thing.boltedTo ?? thing; // a cover that is screwed on holds like the station itself
   h.goal = null;
   const speed = catchSpeed(a, thing, at);
   if (speed > TUNING.catchSpeed) return tear(a, h, thing, at, events);
+  if (canClip(a, thing, space)) { release(h); h.needsRelease = true; return clipOn(a, thing, space, events); } // small things go on my back
   h.state = "gripped";
   h.loose = smoothstep(TUNING.cleanSpeed * 0.9, (TUNING.cleanSpeed + TUNING.catchSpeed) / 2, speed);
   h.thing = thing;
@@ -261,7 +263,7 @@ function toss(a: Astronaut, h: Hand, events: SimEvent[]) {
 export function pushHands(a: Astronaut, space: Space, h: number, hold: Vec | null, events: SimEvent[]) {
   const me = a.thing, onIt = (hd: Hand) => isHanging(hd) && hd.thing!.kind === "station";
   // The station jerks away under me: everything that holds me to it shares my weight.
-  const holds = a.hands.filter(onIt).length + (planted(a) ? 2 : 0) + (a.footing ? 1 : 0), load = (me.mass * len(space.shove)) / Math.max(1, holds);
+  const holds = a.hands.filter(onIt).length + (planted(a) ? 2 : 0) + (a.footing ? 1 : 0), load = ((me.mass + (a.load?.thing.mass ?? 0)) * len(space.shove)) / Math.max(1, holds);
   for (const hd of a.hands) {
     hd.slip = onIt(hd) && load > TUNING.gloveHold ? hd.slip + h / 0.2 : Math.max(0, hd.slip - h);
     if (hd.slip >= 1) {

@@ -3,11 +3,12 @@ import { expect, test } from "vitest";
 import { TURNS } from "../src/sim/bolts";
 import { graspable, takesLine } from "../src/sim/crew";
 import { createYard } from "../src/sim/level";
+import { unclip } from "../src/sim/load";
 import { axisAngle, dist, len, qmul, sub, v3 } from "../src/sim/math";
 import type { Sim } from "../src/sim/sim";
 import { posOf, rotOf, toWorld, velAt } from "../src/sim/space";
 import { TUNING } from "../src/sim/tuning";
-import { change, linear, press, run, setup } from "./helpers";
+import { change, held, linear, press, run, setup, speed } from "./helpers";
 setup();
 
 const yard = () => { const sim = createYard(1); return { sim, a: sim.astronauts[0], job: sim.job!, unit: sim.job!.unit }; };
@@ -20,7 +21,8 @@ function fetch(sim: Sim) {
 }
 /** Lets the unit go near the frame, turned a good way off. */
 function bring(sim: Sim, turn = 0.9, off = v3(0.2, 0.3, 0.1)) {
-  const { unit, seat } = sim.job!, at = toWorld(seat.host, seat.at);
+  const { unit, seat } = sim.job!, a = sim.astronauts[0], at = toWorld(seat.host, seat.at);
+  if (a.load) unclip(a, sim.space);
   unit.body.setTranslation(v3(at.x + off.x, at.y + off.y, at.z + off.z), true); unit.body.setRotation(qmul(rotOf(seat.host), axisAngle(v3(0.3, 1, 0.2), turn)), true);
   unit.body.setLinvel(velAt(seat.host, at), true); unit.body.setAngvel(v3(), true);
 }
@@ -34,19 +36,20 @@ test("the rack holds the unit through a surge, and a hand takes it out", () => {
   TUNING.stationKeeping = TUNING.faultSize = 0;
   expect(job.stage).toBe("fetch");
   fetch(sim);
-  expect(sim.astronauts[0].hands[1].thing).toBe(unit); expect(sim.astronauts[0].hands[1].carry).toBe(true);
+  expect(sim.astronauts[0].load?.thing).toBe(unit); expect(held(sim.astronauts[0])).toBe(false);
   expect(job.stage).toBe("carry");
 });
-test("the frame takes it from your hand, whichever way it is turned, and keeps it through a surge", { timeout: 20_000 }, () => {
+test("the frame takes it from your back when you come close, whichever way you are turned, and keeps it through a surge", { timeout: 20_000 }, () => {
   for (const turn of [0, 0.9, 2.2, 3.1]) {
     const { sim, a, job, unit } = yard(); fetch(sim);
-    const p = linear(sim), at = toWorld(job.seat.host, job.seat.at);
-    a.thing.body.setTranslation(v3(at.x + 0.2, at.y + 0.9, at.z + 1), true); bring(sim, turn);
-    run(sim, 150, press({ grip: [false, true] }));
+    const at = toWorld(job.seat.host, job.seat.at);
+    a.view = a.viewPrev = axisAngle(v3(0, 1, 0), turn); a.thing.body.setRotation(a.view, true);
+    a.thing.body.setTranslation(v3(at.x + 0.2, at.y + 0.9, at.z + 0.9), true); a.thing.body.setLinvel(v3(), true); a.thing.body.setAngvel(v3(), true);
+    a.load!.thing.body.setTranslation(toWorld(a.thing, v3(0, -0.4, 0.6)), true); a.load!.thing.body.setLinvel(v3(), true);
+    run(sim, 150, press({}));
     expect(job.stage, `turned ${turn}`).toBe("bolt"); expect(job.seat.joint).not.toBeNull();
-    expect(a.hands[1].carry).toBe(false);
+    expect(a.load).toBeNull(); expect(speed(a.thing)).toBeLessThan(1); // and it does not throw me off
     expect(dist(posOf(unit), toWorld(job.seat.host, job.seat.at))).toBeLessThan(0.03);
-    void p;
     TUNING.stationKeeping = TUNING.faultSize = 1; sim.fault.start(true, v3(0, 0.6, 0.8)); run(sim, 380, press({})); TUNING.stationKeeping = TUNING.faultSize = 0;
     expect(dist(posOf(unit), toWorld(job.seat.host, job.seat.at))).toBeLessThan(0.05);
     sim.free();
@@ -72,7 +75,7 @@ test("four tight bolts, turned by hand from the rail beside it, finish the job a
   expect(shoves).toBe(0); expect(job.time).toBe(t);
 });
 test("lost in space, there is a new one in the rack", () => {
-  const { sim, job, unit } = yard(); fetch(sim); run(sim, 2, press({}));
+  const { sim, job, unit } = yard(); fetch(sim); unclip(sim.astronauts[0], sim.space); run(sim, 2, press({}));
   const from = toWorld(sim.things.find((t) => t.name === "Truss B")!, v3(-3.4, 0, 0.86));
   unit.body.setTranslation(v3(0, 90, 0), true); run(sim, 5, press({}));
   expect(dist(posOf(unit), from)).toBeLessThan(0.2); expect(job.stage).toBe("fetch"); expect(len(unit.body.linvel())).toBeLessThan(0.1);

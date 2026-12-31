@@ -6,7 +6,7 @@ import { TUNING } from "./tuning";
 
 export const TURNS = 16; // radians from loose to tight
 export interface Bolt { panel: Panel; local: Vec; angle: number }
-export interface Panel { thing: Thing; host: Thing; at: Vec; rot: Quat; bolts: Bolt[]; joint: RAPIER.ImpulseJoint | null; seated: boolean; caught: boolean } // caught: a frame is drawing it in, with force
+export interface Panel { thing: Thing; host: Thing; at: Vec; rot: Quat; bolts: Bolt[]; joint: RAPIER.ImpulseJoint | null; seated: boolean; caught: boolean; snaps: boolean } // snaps: it clicks in by itself, before any bolt is turned. caught: a frame is drawing it in, with force
 
 /** A cover plate on `host`. Its +Y side faces out. */
 export function addPanel(space: Space, host: Thing, at: Vec, rot: Quat, w: number, d: number): Panel {
@@ -25,7 +25,7 @@ export function addPanel(space: Space, host: Thing, at: Vec, rot: Quat, w: numbe
 }
 /** A place on `host` where `thing` can be bolted down at its four corners. It starts empty. */
 export function addSeat(space: Space, thing: Thing, host: Thing, at: Vec, rot: Quat, w: number, d: number): Panel {
-  const panel: Panel = { thing, host, at, rot, bolts: [], joint: null, seated: false, caught: false };
+  const panel: Panel = { thing, host, at, rot, bolts: [], joint: null, seated: false, caught: false, snaps: false };
   for (const x of [-1, 1]) for (const z of [-1, 1]) panel.bolts.push({ panel, local: v3(x * (w / 2 - 0.07), 0.02, z * (d / 2 - 0.07)), angle: 0 });
   space.panels.push(panel);
   return panel;
@@ -40,6 +40,16 @@ function unfasten(space: Space, p: Panel) {
   p.joint = null;
   p.thing.boltedTo = null;
 }
+const HALF_TURN: Quat = { x: 0, y: 1, z: 0, w: 0 };
+/** Draws a loose cover or unit into its place, whichever way it is turned. It fits both ways round, and catches on nothing. */
+export function drawIn(space: Space, p: Panel) {
+  const angle = (q: Quat) => len(toRotVec(qmul(qmul(rotOf(p.host), q), qconj(rotOf(p.thing))))), other = qmul(p.rot, HALF_TURN);
+  if (angle(other) < angle(p.rot)) p.rot = other;
+  p.caught = true;
+  space.soften(p.thing);
+}
+function endDraw(space: Space, p: Panel) { p.caught = false; space.harden(p.thing); }
+
 /** Too much force: all bolts go at once. */
 export function rip(space: Space, p: Panel) { unfasten(space, p); p.seated = false; for (const b of p.bolts) b.angle = 0; }
 
@@ -49,6 +59,7 @@ export function pushPanels(space: Space, h: number) {
     if (p.joint) { p.seated = true; continue; }
     const to = toWorld(p.host, p.at), at = posOf(p.thing), off = sub(to, at), turn = toRotVec(qmul(qmul(rotOf(p.host), p.rot), qconj(rotOf(p.thing))));
     p.seated = len(off) < 0.05 && len(turn) < 0.12;
+    if (p.caught && (len(off) > 3.5 || (len(off) < 0.03 && len(turn) < 0.05))) { endDraw(space, p); if (p.snaps && len(off) < 0.03) fasten(space, p); continue; }
     if (!p.caught && (len(off) > 0.16 || len(turn) > 0.5)) continue;
     const [most, twist] = p.caught ? [400, 60] : [30, 8];
     const k = spring(6, 1, h), v = sub(p.thing.body.linvel(), velAt(p.host, at));
@@ -64,10 +75,10 @@ const REACH = 0.4; // the wrench makes the arm longer
 export function findBolt(a: Astronaut, space: Space): Bolt | null {
   const s = toWorld(a.thing, shoulder(1)), eye = a.aim.point, from = mad(eye, lookDir(a), -dist(eye, s));
   let best: Bolt | null = null, score = Infinity;
-  for (const p of space.panels) for (const b of p.bolts) {
+  for (const p of space.panels) if (p.thing.owner < 0) for (const b of p.bolts) {
     const at = boltAt(b);
     if (dist(at, s) > TUNING.armReach + REACH) continue;
-    const to = sub(at, from), off = len(sub(to, mul(lookDir(a), dot(to, lookDir(a))))); // how far from the crosshair
+    const to = sub(at, from), off = len(sub(to, mul(lookDir(a), dot(to, lookDir(a))))) + (p.snaps && b.angle >= TURNS ? 5 : 0); // how far from the crosshair. On the job, tight bolts are done
     if (off < score) { score = off; best = b; }
   }
   return best;
@@ -115,6 +126,7 @@ export function pushWrench(a: Astronaut, space: Space, h: number, events: SimEve
   const before = bolt.angle;
   bolt.angle = clamp(bolt.angle + (tighten ? 1 : -1) * rate * h, 0, TURNS);
   const say = (note: string) => events.push({ type: "bolt", who: a.index, at, strength: 0.5, note });
+  if (bolt.angle === TURNS && before < TURNS && p.snaps && p.bolts.some((b) => b.angle < TURNS)) w.bolt = null; // on to the next one
   if (bolt.angle === TURNS && before < TURNS) say(p.bolts.every((b) => b.angle >= TURNS) ? "All bolts tight" : "Tight");
   if (bolt.angle === 0 && before > 0) {
     if (p.bolts.some((b) => b.angle > 0)) return say("Bolt loose");

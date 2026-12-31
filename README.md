@@ -5,7 +5,7 @@ Friendslop Space Walking game. For now: a sandbox to find out whether moving aro
 ```
 npm install
 npm run dev      # play it
-npm test         # 93 physics checks, no browser needed
+npm test         # 104 physics checks, no browser needed
 npm run build    # the version to publish, in dist/
 ```
 
@@ -19,10 +19,10 @@ A broken thruster keeps shoving the station. Fetch the new control unit from its
 
 | Input | Action |
 |---|---|
-| Mouse, Q / E | Look, roll |
-| Left / right mouse button | Hold to grab with that hand. It draws you in |
+| Mouse, Q / E | Look around, lean the view. The horizon stays level |
+| Left / right mouse button | Hold to grab with that hand. It draws you in. Small loose things are clipped to your back, so both hands stay free |
 | W A S D | While holding on: pull yourself that way. Keep it pressed and swap hands to climb. In open space: a weak turn |
-| W while letting go | Throw what you carry |
+| C | Let go of what is on your back. With W: throw it. Beside the place it belongs, it goes there |
 | Space | Hold to hook your feet on and line up, let go to jump. With no feet on anything, nothing happens |
 | Shift | Jet pack. With W A S D: a short burst. Alone: it steadies you. Green N2 boxes refill it |
 | 1 or G | Take out or put away the grapple gun. Three charges, and green N2 boxes reload it. Its line is clipped to your harness |
@@ -53,6 +53,7 @@ The small rings show what each hand would grab. The brackets around the middle o
 | `src/sim/fault.ts` | The faulty thruster that shoves the station |
 | `src/sim/job.ts` | The job: rack, frame and steps |
 | `src/sim/crew.ts`, `astronaut.ts` | What an astronaut is, and how the body turns. The player and Dave use the same code |
+| `src/sim/load.ts`, `look.ts` | What is clipped to your back; how the mouse turns the view |
 | `src/sim/lines.ts` | Tether and strap |
 | `src/sim/level.ts`, `station.ts`, `build.ts` | The yard, the big station, and the building blocks for both |
 | `src/draw/looks.ts`, `paint.ts`, `painter.ts` | Every surface, painted in code by helpers in the background |

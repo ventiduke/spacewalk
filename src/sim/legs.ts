@@ -2,6 +2,7 @@
 // Holding the key gets the feet onto something and crouches. Letting go stretches the legs, with real force over a real distance.
 import { CARRY_LIMIT, hanging, isHanging, lookDir, RADIUS, TORSO, UP, unit, type Astronaut, type Input, type SimEvent } from "./crew";
 import { release } from "./hands";
+import { balance } from "./load";
 import { add, axisAngle, clamp, cross, dist, dot, len, limit, mad, mul, norm, qconj, qmul, rotate, solve3, sub, toRotVec, unrotate, v3, type Vec } from "./math";
 import { invInertia, KIND_BIT, posOf, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
@@ -95,11 +96,11 @@ export function moveLegs(a: Astronaut, input: Input, space: Space, dt: number, e
 
 /** Where the arms should bring my body while I crouch. */
 export const crouchPlace = (a: Astronaut): Vec | null =>
-  a.footing && a.launch && !a.shove ? mad(footAt(a), a.launch, CROUCH) : null;
+  a.footing && a.launch && !a.shove ? add(mad(footAt(a), a.launch, CROUCH), sub(posOf(a.thing), balance(a))) : null;
 
 /** The way a push would send me now: from the feet through the body, or as near to that as the boots hold. */
 export function pushLine(a: Astronaut): Vec {
-  const line = norm(sub(posOf(a.thing), footAt(a)), UP), n = normalAt(a);
+  const line = norm(sub(balance(a), footAt(a)), UP), n = normalAt(a);
   if (a.footing!.tube) return line;
   const angle = Math.acos(clamp(dot(line, n), -1, 1));
   return angle <= GRIP ? line : rotate(axisAngle(cross(n, line), GRIP), n);

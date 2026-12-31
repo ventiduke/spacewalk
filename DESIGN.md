@@ -79,3 +79,14 @@ The user said: too many hand holds and tether points; tether points should be fe
 - **The job explains the shoves.** The part that ends them is 14 m away, weighs 40 kg and takes one hand, so the other hand has to do all the holding.
 - **The frame helps.** It takes the unit out of your hand within 0.9 m, whichever way it is turned. Lining it up by hand was not the fun part.
 - **Tested by a player made of code** that uses only a person's inputs. It needs about 45 seconds, and it knows exactly where to go.
+
+## Fifth playtest: the camera, and both hands free
+
+The user said: the mouse sometimes moves the camera and sometimes does not, which feels clunky; and holding things is no fun, because it takes a hand. What you carry should be clipped to you.
+
+- **The horizon stays level.** Before, looking around in one small circle tipped the view by about 45 degrees, and from then on the mouse turned the wrong way. Now sideways always turns around "up" (away from the Earth, or from what your boots stand on). Q and E lean the view, and it levels itself again. The helmet view still tumbles with the head.
+- **The mouse always counts.** Quick flicks were thrown away as errors, and after Esc the browser could refuse to hand over the mouse, so that it stopped at the edge of the window.
+- **The camera never jumps.** It moves in and out smoothly, sees past small boxes, and stops at 76 degrees up or down.
+- **Small things go on your back.** Grab one and it is clipped under the jet pack, with its real weight: you start and stop more slowly, and your legs and jets push through the middle of you both. C lets go, W and C throws. One thing at a time; a second one stays in the hand.
+- **It touches nothing on your back.** Catching on every tube would be real, and no fun.
+- **The wrench goes on to the next loose bolt** on the job while you hold the button, and your body stays braced while it works.

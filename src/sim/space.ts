@@ -53,6 +53,9 @@ export interface ThingSpec {
 /** Lets an astronaut ignore the station, or loose things, for a moment. */
 export const KIND_BIT = { station: 0x4000, loose: 0x2000, astronaut: 0, limb: 0 };
 
+export const LOOSE_GROUPS = (KIND_BIT.loose << 16) | 0xffff;
+const setGroups = (t: Thing, groups: number) => { for (let i = 0; i < t.body.numColliders(); i++) t.body.collider(i).setCollisionGroups(groups); };
+
 const volume = (p: Part) => p.shape === "box" ? p.size.x * p.size.y * p.size.z
   : p.shape === "sphere" ? 4.19 * p.size.x ** 3
   : p.shape === "frustum" ? (Math.PI / 3) * p.size.y * (p.size.x ** 2 + p.size.x * p.size.z + p.size.z ** 2)
@@ -66,6 +69,8 @@ export class Space {
   /** How hard the whole station is being shoved right now (m/s²), by its faulty thruster. */
   shove: Vec = v3();
   supplies: { thing: Thing; local: Vec }[] = []; // where a jet pack fills up
+  /** Things that touch nothing for now, because they would be stuck inside something. */
+  private soft = new Set<Thing>();
   private owners = new Map<number, { thing: Thing; part: Part }>();
 
   constructor() { this.world.numSolverIterations = 8; }
@@ -130,6 +135,22 @@ export class Space {
     const away = s.isInside ? sub(point, at) : sub(at, point);
     const l = len(away);
     return { thing, part: p, collider, point, normal: l > 1e-5 ? mul(away, 1 / l) : fallback };
+  }
+
+  /** Touches nothing, until it is made solid again. */
+  soften(t: Thing) { setGroups(t, 0); this.soft.delete(t); }
+  /** Solid again, but only once it is clear of everything. Inside something, it would shoot out. */
+  harden(t: Thing) { setGroups(t, 0); this.soft.add(t); }
+  /** Once per tick. */
+  settle() {
+    for (const t of this.soft) {
+      let free = true;
+      for (let i = 0; i < t.body.numColliders() && free; i++) {
+        const c = t.body.collider(i);
+        free = !this.world.intersectionWithShape(c.translation(), c.rotation(), c.shape, undefined, undefined, undefined, t.body, (o) => { const other = this.ownerOf(o).thing; return other !== t.boltedTo && !this.soft.has(other); });
+      }
+      if (free) { setGroups(t, LOOSE_GROUPS); this.soft.delete(t); }
+    }
   }
 
   step(h: number) {

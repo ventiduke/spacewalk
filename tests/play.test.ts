@@ -43,14 +43,14 @@ export function play(fault: boolean, seed = 1) {
   note(`stage ${job.stage}`);
   if (job.stage === "fetch") return { sim, job, log, tick };
   const frame = () => toWorld(job.seat.host, job.seat.at);
-  note(`over: ${fly(() => toWorld(truss, v3(4.7, 2.7, -1.4)), frame, truss, 0.9, [false, true], 3000)}`);
-  // Take the rail with the left hand, then lean over with the unit in the right one. The frame takes it.
+  note(`over: ${fly(() => toWorld(truss, v3(4.7, 2.7, -1.4)), frame, truss, 0.9, [false, false], 3000)}`);
+  // Take the rail. Close enough, the frame takes the unit off my back.
   const rail = () => toWorld(truss, v3(5.8, 1.08, 0));
   const onRail = () => a.hands[0].state === "gripped" && a.hands[0].thing === truss;
   const take = (right: boolean, i: number) => { const far = dist(posOf(a.thing), rail()) > 1.1; go(rail(), { grip: [i % 90 > 5, right], jet: far && i % 45 < 30, moveZ: far && i % 45 < 14 ? 0.6 : 0 }); };
-  for (let i = 0; i < 500 && !onRail(); i++) take(true, i);
+  for (let i = 0; i < 500 && !onRail(); i++) take(false, i);
   note(`left hand on ${a.hands[0].thing?.name}, unit ${dist(unit(), frame()).toFixed(2)} m from the frame`);
-  for (let i = 0; i < 900 && job.stage === "carry"; i++) { if (!onRail()) take(true, i); else go(frame(), { grip: [true, true], moveZ: i % 240 > 60 ? 1 : 0 }); }
+  for (let i = 0; i < 900 && job.stage === "carry"; i++) { if (!onRail()) take(false, i); else go(frame(), { grip: [true, false], moveZ: i % 240 > 60 ? 1 : 0 }); }
   for (let i = 0; i < 90; i++) go(frame(), { grip: [true, false] });
   note(`stage ${job.stage}, unit ${dist(unit(), frame()).toFixed(2)} m from the frame, me ${JSON.stringify(sub(posOf(a.thing), posOf(truss)))}, gas ${a.jet.fuel.toFixed(2)}`);
   // Still holding the rail, tighten.

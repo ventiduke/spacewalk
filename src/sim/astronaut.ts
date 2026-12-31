@@ -8,6 +8,8 @@ import { haulRope, moveHands, pushHands } from "./hands";
 import { pushWrench, useWrench } from "./bolts";
 import { ahead, moveBoots, planted, pushBoots, standing } from "./boots";
 import { moveJet, pushJet } from "./jet";
+import { moveLoad, pushLoad } from "./load";
+import { lookAround, upFor } from "./look";
 import { crouchPlace, groupsFor, moveLegs, pushLegs } from "./legs";
 import {
   add, axisAngle, between, clamp, cross, dot, fromBasis, fromRotVec, len, limit, mad, mul, norm, qconj, qmul, qnorm, quat, rotate,
@@ -21,6 +23,7 @@ export * from "./crew";
 export { attachTether } from "./clips";
 export { catchSpeed, findGrip } from "./hands";
 export { pushLine } from "./legs";
+export { lookAround, upFor } from "./look";
 
 const hand = (side: -1 | 1): Hand => ({
   side, state: "free", thing: null, local: v3(), carry: false, rope: null, offset: v3(), turn: quat(), goal: null,
@@ -48,8 +51,8 @@ export function createAstronaut(space: Space, index: number, name: string, pos: 
     charge: 0, footing: null, launch: null, shove: null, tuck: null, gun: { out: false, hook: null, charges: TUNING.hookCharges },
     jet: { fuel: 1, mode: "off", burst: 0, dir: v3(), push: v3(), gone: v3(), filling: false },
     boots: { on: false, feet: [null, null], step: null, up: v3(0, 1, 0), pull: null, rest: 0, stuck: false },
-    wrench: { out: false, bolt: null, drive: 0, slipped: false }, arm: null, latch: [false, false], tether: null, strap: null,
-    was: { tether: false, strap: false, kick: false, gun: false, trigger: false, jet: false, boots: false, wrench: false, arm: false, claw: false },
+    wrench: { out: false, bolt: null, drive: 0, slipped: false }, arm: null, latch: [false, false], load: null, tether: null, strap: null,
+    was: { tether: false, strap: false, kick: false, gun: false, trigger: false, jet: false, boots: false, wrench: false, arm: false, claw: false, drop: false },
   };
 }
 
@@ -84,10 +87,11 @@ function upTo(d: Vec): Quat { // turns +Y to d
 
 export function control(a: Astronaut, input: Input, space: Space, dt: number, events: SimEvent[]) {
   if (a.limp) return;
-  // Looking around is free.
-  let look = qmul(axisAngle(UP, -input.lookX), axisAngle(v3(1, 0, 0), -input.lookY));
-  if (input.roll && (!a.first || hanging(a))) look = qmul(look, axisAngle(FORWARD, input.roll * 1.3 * dt));
-  a.viewPrev = qnorm(qmul(a.view, look));
+  if (a.first) { // in the helmet, the view belongs to the head
+    let look = qmul(axisAngle(UP, -input.lookX), axisAngle(v3(1, 0, 0), -input.lookY));
+    if (input.roll && hanging(a)) look = qmul(look, axisAngle(FORWARD, input.roll * 1.3 * dt));
+    a.viewPrev = qnorm(qmul(a.view, look));
+  } else a.viewPrev = lookAround(a.view, upFor(a), input.lookX, input.lookY, input.roll * 1.6 * dt, input.roll ? 0 : 1 - Math.exp(-3.5 * dt));
   a.view = a.viewPrev;
   a.aim = findAim(a, space);
 
@@ -95,6 +99,7 @@ export function control(a: Astronaut, input: Input, space: Space, dt: number, ev
   useWrench(a, input, space, events);
   const mine = own(a, input);
   moveHands(a, mine, space, dt, events);
+  moveLoad(a, input, space, dt, events);
   moveLegs(a, mine, space, dt, events);
   moveBoots(a, mine, space, dt, events);
   a.was.kick = input.kick;
@@ -109,6 +114,7 @@ const own = (a: Astronaut, input: Input): Input => (input.jet ? { ...input, move
 /** How the body wants to be turned: feet to the surface to jump, belly to the surface to climb, or simply the way I look. */
 function findPose(a: Astronaut, dt: number): Quat {
   const now = rotOf(a.thing);
+  if (a.wrench.bolt && hanging(a)) return a.pose; // at work: brace, and do not follow every glance
   let want = a.view;
   if (a.launch) want = qmul(between(rotate(now, UP), a.launch), now);
   else if (planted(a) || (a.boots.pull && !hanging(a))) {
@@ -127,7 +133,7 @@ function findPose(a: Astronaut, dt: number): Quat {
     want = fromBasis(cross(up, mul(front, -1)), up, mul(front, -1));
   } else if (!hanging(a)) return a.view;
   const from = a.pose, step = toRotVec(qmul(want, qconj(from)));
-  return qnorm(qmul(fromRotVec(mul(step, 1 - Math.exp(-dt * 7))), from));
+  return qnorm(qmul(fromRotVec(limit(mul(step, 1 - Math.exp(-dt * 7)), 3.5 * dt)), from));
 }
 
 // --- several times per tick: the actual pushing ---
@@ -150,6 +156,7 @@ export function push(a: Astronaut, input: Input, space: Space, h: number, events
   haulRope(a, space, h, events);
   pushHands(a, space, h, crouchPlace(a) ?? stand, events);
   pushLegs(a, h);
+  pushLoad(a, h);
   if (!anchored && !crouchPlace(a)) turnFreely(a, own(a, input), h);
 }
 
