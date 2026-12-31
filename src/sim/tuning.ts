@@ -43,6 +43,8 @@ export const DEFAULTS = {
   hookMass: 1.6, // a heavier or faster hook kicks harder
   hookSpeed: 20,
   hookRange: 28,
+  hookCharges: 3, // a green box fills it up again
+  hookMagnet: 0.5, // how close to something yellow the hook must come
   // jet pack
   jetForce: 330,
   jetBurst: 0.7, // seconds before you must let go and press again

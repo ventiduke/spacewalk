@@ -21,7 +21,7 @@ import { createYard } from "./sim/level";
 import { PLANE } from "./sim/station";
 import { TUNING } from "./sim/tuning";
 import { STEP, type Sim } from "./sim/sim";
-import { initPhysics, toWorld, type Thing } from "./sim/space";
+import { initPhysics, toLocal, toWorld, type Thing } from "./sim/space";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -108,7 +108,7 @@ scene.add(world);
 function restart() {
   if (sim) sim.free();
   scene.remove(world);
-  world.remove(hookMesh, guide, ...rings); // these are kept
+  world.remove(hookMesh, guide, ...rings, ...spots); // these are kept
   plane.removeFromParent(); // kept
   world.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
   world = new THREE.Group();
@@ -116,7 +116,7 @@ function restart() {
   ropes.clear();
   firingRope = null;
   hud.reach = [null, null]; // these point into the old yard
-  world.add(hookMesh, guide, ...rings);
+  world.add(hookMesh, guide, ...rings, ...spots);
   sim = createYard(options.seed);
   bot = curious(sim, 0, createRng(options.seed));
   drawings = [];
@@ -150,6 +150,12 @@ const ringPicture = (() => {
 const rings = ["#7fe3ff", "#ffc53d"].map((color) => {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringPicture, color, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }));
   s.scale.setScalar(0.032); s.renderOrder = 9;
+  return s;
+});
+// With the gun out, a mark on every tether point and rail that the hook could reach.
+const spots = Array.from({ length: 24 }, () => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringPicture, color: "#ffc53d", transparent: true, opacity: 0.85, depthWrite: false, sizeAttenuation: false, toneMapped: false }));
+  s.scale.setScalar(0.03); s.renderOrder = 120;
   return s;
 });
 const guide = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffc53d", toneMapped: false }), 12);
@@ -311,11 +317,31 @@ function draw(alpha: number, dt: number) {
   middle.value.copy(camera.position);
   dots.value = renderer.getPixelRatio();
   if (debug.group.visible) debug.update(sim);
-  if (options.hud) hud.update(sim, dt);
+  if (options.hud) { hud.update(sim, dt); drawGoal(alpha); }
   renderer.info.reset();
   sky.prepare(renderer, seconds);
   renderer.clear();
   renderer.render(scene, camera);
+}
+
+/** The marker on whatever the job needs next. Out of view, it stays at the edge. */
+const goalBox = document.getElementById("goal")!, goalText = goalBox.querySelector("span")!, goalAt = new THREE.Vector3();
+function drawGoal(alpha: number) {
+  const job = sim.job, me = sim.astronauts[0];
+  goalBox.hidden = !job || job.stage === "done" || !!options.cam || !!near;
+  if (goalBox.hidden || !job) return;
+  const on = job.stage === "fetch" ? job.unit : job.seat.host;
+  place(probe, on, alpha);
+  goalAt.copy(V(toLocal(on, job.target))).applyQuaternion(probe.quaternion).add(probe.position);
+  const far = goalAt.distanceTo(pos.copy(V(me.thing.body.translation())));
+  goalAt.applyMatrix4(camera.matrixWorldInverse);
+  const behind = goalAt.z > -0.1;
+  if (!behind) goalAt.applyMatrix4(camera.projectionMatrix); else goalAt.multiplyScalar(1 / Math.max(0.01, Math.hypot(goalAt.x, goalAt.y))); // points the short way round
+  const edge = Math.max(Math.abs(goalAt.x) / 0.9, Math.abs(goalAt.y) / 0.8), k = behind || edge > 1 ? 1 / Math.max(edge, 0.01) : 1;
+  goalBox.style.transform = `translate(${((goalAt.x * k + 1) / 2) * innerWidth}px, ${((1 - goalAt.y * k) / 2) * innerHeight}px) translate(-50%, -8px)`;
+  goalBox.style.opacity = far < 1.6 ? "0.35" : "1";
+  const text = `${job.stage === "fetch" ? "Control unit" : job.stage === "carry" ? "Frame" : "Bolts"} ${far.toFixed(0)} m`;
+  if (goalText.textContent !== text) goalText.textContent = text;
 }
 
 function drawLines(alpha: number, dt: number) {
@@ -351,6 +377,14 @@ function drawMarks(alpha: number, dt: number) {
     r.visible = options.hud && !options.cam && !!goal && a.hands[i].state !== "gripped";
     if (goal) r.position.copy(V(toWorld(goal.thing, goal.local)));
   });
+  const show = options.hud && !options.cam && a.gun.out && !a.tether && a.gun.charges > 0;
+  let used = 0;
+  if (show) for (const t of sim.things) if (t.home) for (const p of [...t.parts.filter((p) => p.look === "anchor").map((p) => p.pos), ...t.rails.map((r) => { const [q, w] = r.points; return { x: (q.x + w.x) / 2, y: (q.y + w.y) / 2, z: (q.z + w.z) / 2 }; })]) {
+    const at = V(toWorld(t, p)), far = at.distanceTo(pos);
+    if (far < 3 || far > TUNING.hookRange || used >= spots.length) continue;
+    spots[used++].position.copy(at).lerp(camera.position, 0.5 / far); // a little in front, so that it is not cut in half
+  }
+  spots.forEach((s, i) => { s.visible = i < used; });
   guide.visible = !!a.footing && a.charge > 0;
   if (guide.visible) {
     const d = V(pushLine(a)), far = 0.12 + 0.3 * a.charge;
@@ -371,6 +405,7 @@ function drawMarks(alpha: number, dt: number) {
 
 function react() {
   for (const e of sim.events) {
+    if (e.type === "job") { hud.note(e.note!); continue; }
     if (e.type === "alarm") { hud.note(e.note!, true); continue; }
     if (e.who !== 0) continue;
     if (e.type === "tear") { shake = Math.max(shake, 0.5 + e.strength); hud.flash(0.6); hud.note("Lost your grip"); }

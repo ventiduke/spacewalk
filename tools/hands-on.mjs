@@ -17,6 +17,21 @@ const me = () => page.evaluate(() => {
 const check = (name, ok, more = "") => { if (!ok) bad++; console.log(ok ? "ok  " : "FAIL", name, more); };
 const wait = (ms) => page.waitForTimeout(ms);
 
+let mx = 0, my = 0;
+/** Turns the view with the real mouse until the crosshair is on a point of a thing: its name, and where on it. */
+const aimAt = async (name, x, y, z) => {
+  for (let i = 0; i < 6; i++) {
+    const [dx, dy] = await page.evaluate(([name, x, y, z]) => {
+      const s = window.__game.sim, a = s.astronauts[0], t = s.things.find((t) => t.name === name);
+      const turn = (q, v, k = 1) => { const [a, b, c] = [q.x * k, q.y * k, q.z * k], w = q.w, tx = 2 * (b * v[2] - c * v[1]), ty = 2 * (c * v[0] - a * v[2]), tz = 2 * (a * v[1] - b * v[0]); return [v[0] + w * tx + b * tz - c * ty, v[1] + w * ty + c * tx - a * tz, v[2] + w * tz + a * ty - b * tx]; };
+      const p = t.body.translation(), at = turn(t.body.rotation(), [x, y, z]), me = a.thing.body.translation(), eye = turn(a.view, [0.6, 0.75, 0]);
+      const to = turn(a.view, [p.x + at[0] - me.x - eye[0], p.y + at[1] - me.y - eye[1], p.z + at[2] - me.z - eye[2]], -1);
+      return [Math.atan2(to[0], -to[2]) / 0.0021, -Math.atan2(to[1], Math.hypot(to[0], to[2])) / 0.0021];
+    }, [name, x, y, z]);
+    mx += dx; my += dy;
+    await page.mouse.move(mx, my, { steps: 4 }); await wait(60);
+  }
+};
 let s = await me(); await wait(300);
 check("paused until Play", (await me()).tick === s.tick);
 const play = page.getByRole("button", { name: "Play" }), b = await play.boundingBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
@@ -47,9 +62,10 @@ await page.keyboard.press("t"); await wait(150); check("T drops it", !(await me(
 await page.keyboard.press("f"); await wait(150); check("F clips the strap", (await me()).strap);
 await page.keyboard.press("f"); await wait(150); check("F unclips it", !(await me()).strap);
 await page.keyboard.press("g"); await wait(500);
-await page.mouse.move(cx + 662, cy + 40, { steps: 6 }); await wait(150); // onto truss B
+mx = cx + 700; my = cy + 40; await aimAt("Truss B", -1.5, -0.7, 0.8); // a tether point
+await page.screenshot({ path: "shots/aiming.png" });
 await page.mouse.down({ button: "right" }); await wait(90); await page.mouse.up({ button: "right" });
-s = await me(); check("firing knocks you back", s.speed > 0.1, `${s.speed} m/s`);
+s = await me(); check("firing knocks you back", s.speed > 0.1, `${s.speed} m/s`); check("and costs a charge", await page.evaluate(() => window.__game.sim.astronauts[0].gun.charges) === 2);
 await wait(900); s = await me(); check("the hook holds", s.tether > 5, s.tether);
 await page.keyboard.press("g"); await wait(100);
 const far = s.tether; let pulls = 0;
@@ -97,6 +113,18 @@ await page.mouse.down({ button: "right" }); await wait(90); await page.mouse.up(
 await page.screenshot({ path: "shots/driving.png" });
 await tap("4"); check("4 again: leaves it", !(await gadget()).drives);
 await tap("r", 200);
+// --- the job ---
+const job = () => page.evaluate(() => { const j = window.__game.sim.job; return { stage: j.stage, now: document.querySelector("#job li.now")?.textContent, goal: document.getElementById("goal").hidden ? "" : document.getElementById("goal").textContent }; });
+let j = await job(); check("the job starts with fetching", j.stage === "fetch" && j.now.startsWith("Fetch") && j.goal.includes("Control unit"), j.goal);
+const put = (x, y, z) => page.evaluate(([x, y, z]) => { const b = window.__game.sim.astronauts[0].thing.body; b.setTranslation({ x, y, z }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); }, [x, y, z]);
+await put(0.5, -2.6, -12.8); mx = cx; my = cy; await aimAt("Control unit", 0, 0.35, 0); await page.mouse.down({ button: "right" }); await wait(900); j = await job(); check("a hand takes the unit out of its rack", j.stage === "carry" && j.goal.includes("Frame"), j.goal);
+await page.evaluate(() => { const s = window.__game.sim, u = s.job.unit.body; u.setTranslation({ x: 6.2, y: 1.45, z: 0.5 }, true); u.setLinvel({ x: 0, y: 0, z: 0 }, true); }); await put(5.6, 1.9, -0.5); await wait(1800); await page.mouse.up({ button: "right" });
+j = await job(); check("the frame takes it", j.stage === "bolt" && j.goal.includes("Bolts"), j.goal);
+await page.evaluate(() => { for (const b of window.__game.sim.job.seat.bolts.slice(1)) b.angle = 16; }); // three are done already
+await put(6.1, 1.75, -0.4); await aimAt("Truss A", 5.9, 1.08, 0); await page.mouse.down({ button: "left" }); await wait(800); await aimAt("Control unit", -0.24, 0.02, -0.18); await tap("2");
+await page.mouse.down({ button: "right" }); await wait(250); await page.keyboard.down("d"); await wait(2500); await page.screenshot({ path: "shots/bolting.png" }); await wait(3500); await page.keyboard.up("d"); await page.mouse.up({ button: "right" }); await page.mouse.up({ button: "left" }); await wait(300);
+j = await job(); check("D tightens the last bolt: job done", j.stage === "done" && await page.evaluate(() => window.__game.sim.fault.repaired)); await page.screenshot({ path: "shots/done.png" });
+await tap("r", 200); check("R brings the job back", (await job()).stage === "fetch");
 // --- the faulty thruster ---
 await page.evaluate(() => { window.__game.tuning.faultSize = 1; }); await tap("r", 250);
 const surge = async (right) => { await page.mouse.down({ button: "left" }); if (right) await page.mouse.down({ button: "right" }); await wait(900); await page.evaluate(() => window.__game.sim.fault.start(true, { x: 0, y: 0, z: 1 })); await wait(2950); if (right) await page.screenshot({ path: "shots/surge.png" }); await wait(1000); const h = (await me()).hands; await page.mouse.up({ button: "left" }); await page.mouse.up({ button: "right" }); await tap("r", 250); return h.filter((x) => x === "gripped").length; };

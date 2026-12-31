@@ -1,6 +1,6 @@
 // The big station behind the yard, after the reference picture: a long truss with solar wings, modules, a ring and docked ships.
 // It is one solid body. You can fly over, hook onto it and climb all of it.
-import { ALONG_X, ALONG_Z, handrail, ladder, locker, post, tube, truss, wing } from "./build";
+import { ALONG_X, ALONG_Z, anchor, handrail, ladder, locker, post, tube, truss, wing } from "./build";
 import { add, axisAngle, qmul, rotate, v3, type Quat, type Vec } from "./math";
 import type { Sim } from "./sim";
 import { part, type Part, type Rail } from "./space";
@@ -37,7 +37,7 @@ export function addStation(sim: Sim) {
   for (const [from, to] of [[-6, 6], [9, 17], [-17, -9], [19.5, 28], [-28, -19.5]]) {
     const l = to - from, x = (from + to) / 2;
     put(part("box", v3(l, 1.5, 1.4), v3(x, 0, 0), "trussbox", { steel: true }));
-    for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put(tube(v3(from, y * 0.95, z * 0.9), v3(to, y * 0.95, z * 0.9), 0.07, "truss"));
+    for (const [y, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) put(tube(v3(from, y * 0.95, z * 0.9), v3(to, y * 0.95, z * 0.9), 0.07, "truss", { bar: true }));
     for (let i = 0, n = Math.round(l / 2); i <= n; i++) for (const z of [-0.9, 0.9]) put(post(v3(from + (l * i) / n, -0.95, z), v3(from + (l * i) / n, 0.95, z)));
     for (let i = 0, n = Math.floor(l / 2.6); i < n; i++) {
       const at = from + 1.3 + (l - 2.6) * (n > 1 ? i / (n - 1) : 0.5), k = Math.abs(Math.round(at * 7)) % 5;
@@ -45,9 +45,10 @@ export function addStation(sim: Sim) {
       if (k !== 2) put(...locker(v3(at + 0.4, 0.96, -0.1), v3(0.8 + (k % 2) * 0.5, 0.36, 0.8), v3(0, 1, 0)));
       if (k !== 3) put(...locker(v3(at - 0.3, -0.98, 0.1), v3(1.1, 0.4, 0.7 + k * 0.07), v3(0, -1, 0)));
     }
-    const top = handrail([v3(from + 0.2, 1.2, 0.72), v3(to - 0.2, 1.2, 0.72)]);
+    if (Math.abs(x) > 18) continue;
+    const top = handrail([v3(x - 2.5, 1.2, 0.72), v3(x + 2.5, 1.2, 0.72)]);
     rails.push(top.rail);
-    put(...top.parts, ...[from + 0.2, x, to - 0.2].map((q) => post(v3(q, 1.2, 0.72), v3(q, 0.9, 0.85))));
+    put(...top.parts, ...[x - 2.4, x, x + 2.4].map((q) => post(v3(q, 1.2, 0.72), v3(q, 0.9, 0.85))));
   }
   for (const [x, l] of [[7.5, 3], [-7.5, 3], [18.25, 2.5], [-18.25, 2.5]]) {
     put(...moved(truss(l, 0.8, 2), v3(x, 0, 0)), part("cylinder", v3(0.62, l + 0.2), v3(x, 0, 0), "casing", { rot: ALONG_X }));
@@ -67,7 +68,7 @@ export function addStation(sim: Sim) {
   // The modules hang under the truss, one behind the other along Z.
   const line = (z: number) => v3(5, -3.2, z), one = module(line(0), 4.6, 2, "alu"), lab = module(line(5.2), 5.4, 1.95, "module"), node = module(line(10.4), 4.6, 2, "alu"), rear = module(line(-4.9), 4.8, 1.85, "module");
   put(...one, ...lab, ...node, ...rear, part("cylinder", v3(0.75, 1), v3(5, -1.2, 0), "casing"), tube(v3(4, -0.9, 0.9), v3(3.8, -2, 1.4), 0.06, "strut"), tube(v3(6, -0.9, 0.9), v3(6.2, -2, 1.4), 0.06, "strut"));
-  put(...sideRails(line(5.2), 5.4, 1.95, [0.12, 0.38, 0.62, 0.88], rails), ...sideRails(line(10.4), 4.6, 2, [0.13, 0.37, 0.63, 0.87], rails), ...sideRails(line(-4.9), 4.8, 1.85, [0.1, 0.4, 0.7], rails));
+  put(...sideRails(line(5.2), 5.4, 1.95, [0.12, 0.62], rails), ...sideRails(line(10.4), 4.6, 2, [0.37], rails), ...sideRails(line(-4.9), 4.8, 1.85, [0.1], rails));
   put(...module(v3(9.6, -3.2, 10.4), 4.6, 1.75, "module", ALONG_X), ...module(v3(9.4, -3.2, 0), 4.2, 1.7, "alu", ALONG_X));
   // A soft, inflated module on the other side.
   put(part("cylinder", v3(1.05, 0.7), v3(2.7, -3.2, 10.4), "hatch", { rot: ALONG_X }), part("sphere", v3(2.05), v3(-0.1, -3.2, 10.4), "quilt"), part("sphere", v3(1.95), v3(0.95, -3.2, 10.4), "quilt"), part("sphere", v3(1.95), v3(-1.1, -3.2, 10.4), "quilt"), part("cylinder", v3(0.8, 0.3), v3(-3.1, -3.2, 10.4), "hatch", { rot: ALONG_X }));
@@ -86,6 +87,7 @@ export function addStation(sim: Sim) {
       const k = (i * 5) % 7;
       for (const w of [-0.34, 0.34]) if ((k + (w > 0 ? 1 : 0)) % 4) { const b = a + w / radius * 1.5; put(part("box", v3(0.34, 0.24, 0.06), v3(at.x + Math.cos(b) * (radius + 0.12), at.y + Math.sin(b) * (radius + 0.12), at.z + RING.tube - 0.005), k % 3 ? "window" : "glass", { rot: axisAngle(v3(0, 0, 1), b), ghost: true })); }
       put(part("box", v3(0.3, 1.1, 1.2), p(radius + RING.tube, 0), k % 2 ? "locker" : "trussbox", { rot }));
+      if (i % 4 !== 1) continue;
       const h = handrail([-0.8, 0, 0.8].map((w) => { const b = a + w / radius; return v3(at.x + Math.cos(b) * (radius - 0.9), at.y + Math.sin(b) * (radius - 0.9), at.z + RING.tube * 0.86 + 0.14); }));
       rails.push(h.rail);
       put(...h.parts, ...[0, 2].map((q) => { const v = h.rail.points[q]; return post(v, v3(v.x, v.y, v.z - 0.3)); }));
@@ -98,6 +100,9 @@ export function addStation(sim: Sim) {
     put(...moved(truss(l, 0.4, 7), v3(at.x, at.y + s * mid, at.z), axisAngle(v3(0, 0, 1), Math.PI / 2)), part("cylinder", v3(0.3, l), v3(at.x, at.y + s * mid, at.z), "casing"));
     for (const t of [-1, 1]) put(tube(v3(at.x + s * 1.3, at.y + t * 1.3, at.z + 0.6), v3(at.x + s * 5.75, at.y + t * 5.75, at.z), 0.045, "truss"));
   }
+
+  // Tether points: on the bands of the long truss, and on the ring.
+  put(...[-19.5, -9, 6, 19.5].flatMap((x) => anchor(v3(x, 0, 1.02), v3(0, 0, 1))), ...[-1, 1].flatMap((s) => anchor(v3(at.x, at.y + s * radius, at.z + RING.tube), v3(0, 0, 1))));
 
   // Ships: a capsule at the back, a cargo craft on top of it, and a spaceplane below.
   put(part("frustum", v3(1.75, 2.6, 0.9), v3(5, -3.2, -9), "shell", { rot: axisAngle(v3(1), Math.PI / 2) }), part("cylinder", v3(1.78, 2.2), v3(5, -3.2, -11.4), "darkpanel", { rot: ALONG_Z }), part("cylinder", v3(1.82, 0.14), v3(5, -3.2, -10.3), "band", { rot: ALONG_Z, ghost: true }));

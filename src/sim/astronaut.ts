@@ -24,7 +24,7 @@ export { pushLine } from "./legs";
 
 const hand = (side: -1 | 1): Hand => ({
   side, state: "free", thing: null, local: v3(), carry: false, rope: null, offset: v3(), turn: quat(), goal: null,
-  rel: v3(side * 0.4, 0, -0.35), relPrev: v3(side * 0.4, 0, -0.35), needsRelease: false, stun: 0, slip: 0, loose: 0, force: v3(), stretch: 0,
+  rel: v3(side * 0.4, 0, -0.35), relPrev: v3(side * 0.4, 0, -0.35), needsRelease: false, stun: 0, told: false, slip: 0, loose: 0, force: v3(), stretch: 0,
 });
 
 export function createAstronaut(space: Space, index: number, name: string, pos: Vec, rot: Quat, limp = false): Astronaut {
@@ -45,7 +45,7 @@ export function createAstronaut(space: Space, index: number, name: string, pos: 
   return {
     index, thing, limp, joints, hands: [hand(-1), hand(1)], first: false, view: rot, viewPrev: rot,
     aim: { point: add(pos, rotate(rot, v3(0, 0, -45))), hit: null }, pose: rot, off: null, intent: v3(),
-    charge: 0, footing: null, launch: null, shove: null, tuck: null, gun: { out: false, hook: null },
+    charge: 0, footing: null, launch: null, shove: null, tuck: null, gun: { out: false, hook: null, charges: TUNING.hookCharges },
     jet: { fuel: 1, mode: "off", burst: 0, dir: v3(), push: v3(), gone: v3(), filling: false },
     boots: { on: false, feet: [null, null], step: null, up: v3(0, 1, 0), pull: null, rest: 0, stuck: false },
     wrench: { out: false, bolt: null, drive: 0, slipped: false }, arm: null, latch: [false, false], tether: null, strap: null,

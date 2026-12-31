@@ -4,6 +4,7 @@ import { control, createAstronaut, idle, moveView, push, type Astronaut, type In
 import { pushPanels } from "./bolts";
 import { operate, pushArms } from "./robot";
 import { Fault } from "./fault";
+import type { Job } from "./job";
 import { solveLine, type Line } from "./lines";
 import { len, mul, qconj, qmul, quat, sub, toRotVec, type Quat, type Vec } from "./math";
 import { posOf, rotOf, Space, type Thing } from "./space";
@@ -15,6 +16,7 @@ export const SUBSTEPS = 2; // physics steps per tick: more is steadier when ligh
 export class Sim {
   space = new Space();
   fault: Fault;
+  job: Job | null = null;
   constructor(seed = 1) { this.fault = new Fault(seed); }
   astronauts: Astronaut[] = [];
   tick = 0;
@@ -41,6 +43,7 @@ export class Sim {
     const input = this.astronauts.map((a, i) => operate(a, inputs[i] ?? idle(), this.space, STEP, this.events));
     this.astronauts.forEach((a, i) => control(a, input[i], this.space, STEP, this.events));
     this.fault.tick(STEP, this.events);
+    this.job?.tick(this, this.events);
     const h = STEP / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) {
       this.fault.push(this.space, h);

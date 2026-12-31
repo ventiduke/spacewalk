@@ -5,9 +5,15 @@ Friendslop Space Walking game. For now: a sandbox to find out whether moving aro
 ```
 npm install
 npm run dev      # play it
-npm test         # 81 physics checks, no browser needed
+npm test         # 93 physics checks, no browser needed
 npm run build    # the version to publish, in dist/
 ```
+
+## The job
+
+A broken thruster keeps shoving the station. Fetch the new control unit from its rack on the other truss, carry it to the blue frame beside the thruster, and tighten its four bolts. A marker shows the way. After that the station is quiet. R starts again.
+
+**What holds what:** hands hold yellow rails, orange rungs, the tubes of a truss, and anything small. Walls, boxes and hulls are too smooth. Tethers and the hook hold only on yellow (rails and striped tether points) and on small things.
 
 ## Controls
 
@@ -19,13 +25,13 @@ npm run build    # the version to publish, in dist/
 | W while letting go | Throw what you carry |
 | Space | Hold to hook your feet on and line up, let go to jump. With no feet on anything, nothing happens |
 | Shift | Jet pack. With W A S D: a short burst. Alone: it steadies you. Green N2 boxes refill it |
-| 1 or G | Take out or put away the grapple gun. Its line is clipped to your harness |
+| 1 or G | Take out or put away the grapple gun. Three charges, and green N2 boxes reload it. Its line is clipped to your harness |
 | 2 | Wrench. Hold the right button at a bolt, then A loosens and D tightens. Brace yourself first |
 | 3 | Grav boots on or off. W A S D walks, Space jumps off. They only hold on to flat metal: tread plates and bare metal boxes |
 | 4 | Drive the robot arm, or leave it. W A S D, Q and E move its hand, the mouse points it, the right button works the claw, the wheel turns it, V changes the view |
 | Right button, gun out | Fire. Again: let go of the line |
 | Wheel up or X, wheel down | Reel the line in, let it out |
-| T | Clip the line to something in reach by hand, or drop it |
+| T | Clip the line to something yellow or small in reach, or drop it |
 | F | Clip to or off a yellow rail |
 | V, B, L, H | Helmet view, debug view, lamp, hide text |
 | Left and right button on your own line | Pull yourself along it, hand over hand. Something heavy: you go to it. Something light: it comes to you |
@@ -34,7 +40,7 @@ npm run build    # the version to publish, in dist/
 
 The station has a faulty thruster. Small jolts come without warning: keep one hand on something. When the red lamps flash, a big one follows: use both hands, your boots or the strap. The sliders under "faulty thruster" change it or switch it off.
 
-The small rings show what each hand would grab. The brackets around the middle of the screen are your hands. White: nothing in reach. Green: a clean grab. Yellow: you will swing. Red: too fast, you will lose your grip. Orange: the gun is loaded.
+The small rings show what each hand would grab. The brackets around the middle of the screen are your hands. White: nothing in reach. Green: a clean grab. Yellow: you will swing. Red: too fast, you will lose your grip. With the gun out, orange means loaded and green means that the hook would hold there.
 
 ## Where things are
 
@@ -45,6 +51,7 @@ The small rings show what each hand would grab. The brackets around the middle o
 | `src/sim/hands.ts`, `legs.ts`, `gun.ts`, `clips.ts` | What each of them does |
 | `src/sim/jet.ts`, `boots.ts`, `bolts.ts`, `robot.ts` | Jet pack, grav boots, wrench with bolts, robot arm |
 | `src/sim/fault.ts` | The faulty thruster that shoves the station |
+| `src/sim/job.ts` | The job: rack, frame and steps |
 | `src/sim/crew.ts`, `astronaut.ts` | What an astronaut is, and how the body turns. The player and Dave use the same code |
 | `src/sim/lines.ts` | Tether and strap |
 | `src/sim/level.ts`, `station.ts`, `build.ts` | The yard, the big station, and the building blocks for both |

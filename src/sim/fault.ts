@@ -23,6 +23,9 @@ export class Fault {
   private spin: Vec = v3();
   private count = 0;
   private random: () => number;
+  repaired = false;
+  /** For good, until the yard starts again. */
+  repair() { this.repaired = true; if (this.phase === "warn") this.phase = "rest"; }
   constructor(seed = 1) { this.random = createRng(seed + 77); }
 
   start(big: boolean, dir?: Vec) {
@@ -36,7 +39,7 @@ export class Fault {
 
   /** Once per tick. */
   tick(dt: number, events: SimEvent[]) {
-    if (TUNING.faultSize <= 0 && this.phase === "rest") return;
+    if ((TUNING.faultSize <= 0 || this.repaired) && this.phase === "rest") return;
     this.left -= dt;
     if (this.left > 0) return;
     const now = this.big ? SURGE : JOLT, say = (type: "alarm" | "shove", strength: number, note?: string) => events.push({ type, who: -1, at: this.gone, strength, note });

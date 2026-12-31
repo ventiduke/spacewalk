@@ -71,7 +71,7 @@ test("a tether bends around a pole, pushes on it, and comes off again", () => {
 
 test("the strap slides along the rail, round its bend, and never lets you far away", () => {
   const sim = createYard(1), a = sim.astronauts[0];
-  a.thing.body.setTranslation(v3(2, 2, 0), true);
+  a.thing.body.setTranslation(v3(-13, 3.3, 0), true); // above the module, whose rail bends down to the truss
   sim.space.world.propagateModifiedBodyPositionsToColliders();
   run(sim, 1, press({ strap: true }));
   expect(a.strap).not.toBeNull();
@@ -79,7 +79,7 @@ test("the strap slides along the rail, round its bend, and never lets you far aw
   let far = 0;
   const from = a.strap!.along;
   run(sim, 360, idle(), () => { far = Math.max(far, dist(toWorld(a.thing, HARNESS), toWorld(a.strap!.b.thing, a.strap!.b.local))); });
-  expect(a.strap!.along - from).toBeGreaterThan(5);
+  expect(a.strap!.along - from).toBeGreaterThan(4.5); expect(a.strap!.along).toBeGreaterThan(4.95); // past the bend
   expect(far).toBeLessThan(1.6);
 });
 

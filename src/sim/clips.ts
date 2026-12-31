@@ -1,8 +1,8 @@
-// Clipping on by hand: the tether to anything in reach, the strap to a rail.
-import { HARNESS, lookDir, unit, type Astronaut, type Input, type SimEvent } from "./crew";
+// Clipping on by hand: the tether to something yellow or something small, the strap to a rail.
+import { HARNESS, lookDir, takesLine, unit, type Astronaut, type Input, type SimEvent } from "./crew";
 import { findRail } from "./lines";
 import { clamp, dist, mad, sub, type Vec } from "./math";
-import { toLocal, toWorld, type Space, type Thing } from "./space";
+import { toLocal, toWorld, type Part, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
 
 export function useClips(a: Astronaut, input: Input, space: Space, events: SimEvent[]) {
@@ -10,12 +10,12 @@ export function useClips(a: Astronaut, input: Input, space: Space, events: SimEv
   if (input.tether && !a.was.tether) {
     if (a.tether) { a.tether = null; events.push({ type: "unclip", who, at, strength: 0.3 }); }
     else {
-      const other = (t: Thing) => t.owner !== a.index, dir = unit(sub(a.aim.point, at), lookDir(a));
-      const hit = space.sweep(at, dir, 0.12, TUNING.tetherRange, other) ?? space.sweep(at, dir, 0.45, TUNING.tetherRange, other) ?? space.nearest(at, TUNING.tetherRange * 0.7, other);
+      const other = (t: Thing, p: Part) => t.owner !== a.index && takesLine(t, p), dir = unit(sub(a.aim.point, at), lookDir(a));
+      const hit = space.sweep(at, dir, 0.12, TUNING.tetherRange, other) ?? space.sweep(at, dir, 0.45, TUNING.tetherRange, other) ?? space.nearest(at, TUNING.tetherRange * 0.75, other);
       if (hit) {
         attachTether(a, hit.thing, mad(hit.point, hit.normal, 0.03), space);
         events.push({ type: "clip", who, at: hit.point, strength: 0.5 });
-      } else events.push({ type: "miss", who, at, strength: 0, note: "Nothing in reach to clip to. 1 takes out the grapple gun" });
+      } else events.push({ type: "miss", who, at, strength: 0, note: "Nothing yellow in reach to clip to" });
     }
   }
   if (a.tether && input.reel) {

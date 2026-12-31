@@ -51,6 +51,7 @@ export function drawThruster(fault: Fault) {
   let time = 0;
   return { group, update: (dt: number) => {
     time += dt;
+    if (fault.repaired) { lamp.color.set("#0c4a1c"); lamp.emissive.set("#22e060"); lamp.emissiveIntensity = 1.2; return; }
     lamp.emissiveIntensity = fault.phase === "warn" && fault.big ? (time * 5 % 1 < 0.5 ? 1.7 : 0.15) : fault.phase === "push" ? 1.7 : 0.15;
   } };
 }

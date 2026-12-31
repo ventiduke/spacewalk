@@ -9,7 +9,7 @@ setup();
 /** A wall with a covered panel at arm's length, and something to hold on to at the left. */
 function wall() {
   const sim = new Sim(), a = sim.addAstronaut("a", v3());
-  const w = sim.space.add({ name: "wall", kind: "station", mass: 60000, pos: v3(0, 0.3, -1.3), parts: [part("box", v3(5, 5, 1), v3(), "test")] });
+  const w = sim.space.add({ name: "wall", kind: "station", mass: 60000, pos: v3(0, 0.3, -1.3), parts: [part("box", v3(5, 5, 1), v3(), "test", { bar: true })] });
   const p = addPanel(sim.space, w, v3(0.35, 0, 0.52), { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }, 0.7, 0.6);
   ready(sim);
   return { sim, a, p, w };

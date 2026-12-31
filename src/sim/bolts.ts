@@ -6,7 +6,7 @@ import { TUNING } from "./tuning";
 
 export const TURNS = 16; // radians from loose to tight
 export interface Bolt { panel: Panel; local: Vec; angle: number }
-export interface Panel { thing: Thing; host: Thing; at: Vec; rot: Quat; bolts: Bolt[]; joint: RAPIER.ImpulseJoint | null; seated: boolean }
+export interface Panel { thing: Thing; host: Thing; at: Vec; rot: Quat; bolts: Bolt[]; joint: RAPIER.ImpulseJoint | null; seated: boolean; caught: boolean } // caught: a frame is drawing it in, with force
 
 /** A cover plate on `host`. Its +Y side faces out. */
 export function addPanel(space: Space, host: Thing, at: Vec, rot: Quat, w: number, d: number): Panel {
@@ -14,17 +14,23 @@ export function addPanel(space: Space, host: Thing, at: Vec, rot: Quat, w: numbe
     name: "Cover panel", mass: 25, pos: toWorld(host, at), rot: qmul(rotOf(host), rot), vel: { ...host.body.linvel() },
     parts: [
       part("box", v3(w, 0.03, d), v3(), "panel"),
-      part("capsule", v3(0.022, 0.26), v3(0, 0.085, 0), "rail", { handhold: true, rot: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 } }),
+      part("capsule", v3(0.022, 0.26), v3(0, 0.085, 0), "ladder", { handhold: true, rot: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 } }),
       ...[-0.13, 0.13].map((x) => part("cylinder", v3(0.016, 0.08), v3(x, 0.045, 0), "strut")),
     ],
   });
-  const panel: Panel = { thing, host, at, rot, bolts: [], joint: null, seated: true };
-  for (const x of [-1, 1]) for (const z of [-1, 1]) panel.bolts.push({ panel, local: v3(x * (w / 2 - 0.07), 0.02, z * (d / 2 - 0.07)), angle: TURNS });
+  const panel = addSeat(space, thing, host, at, rot, w, d);
+  for (const b of panel.bolts) b.angle = TURNS;
   fasten(space, panel);
+  return panel;
+}
+/** A place on `host` where `thing` can be bolted down at its four corners. It starts empty. */
+export function addSeat(space: Space, thing: Thing, host: Thing, at: Vec, rot: Quat, w: number, d: number): Panel {
+  const panel: Panel = { thing, host, at, rot, bolts: [], joint: null, seated: false, caught: false };
+  for (const x of [-1, 1]) for (const z of [-1, 1]) panel.bolts.push({ panel, local: v3(x * (w / 2 - 0.07), 0.02, z * (d / 2 - 0.07)), angle: 0 });
   space.panels.push(panel);
   return panel;
 }
-function fasten(space: Space, p: Panel) {
+export function fasten(space: Space, p: Panel) {
   p.joint = space.world.createImpulseJoint(RAPIER.JointData.fixed(p.at, p.rot, v3(), { x: 0, y: 0, z: 0, w: 1 }), p.host.body, p.thing.body, true);
   p.joint.setContactsEnabled(false);
   p.thing.boltedTo = p.host;
@@ -43,10 +49,11 @@ export function pushPanels(space: Space, h: number) {
     if (p.joint) { p.seated = true; continue; }
     const to = toWorld(p.host, p.at), at = posOf(p.thing), off = sub(to, at), turn = toRotVec(qmul(qmul(rotOf(p.host), p.rot), qconj(rotOf(p.thing))));
     p.seated = len(off) < 0.05 && len(turn) < 0.12;
-    if (len(off) > 0.16 || len(turn) > 0.5) continue;
+    if (!p.caught && (len(off) > 0.16 || len(turn) > 0.5)) continue;
+    const [most, twist] = p.caught ? [400, 60] : [30, 8];
     const k = spring(6, 1, h), v = sub(p.thing.body.linvel(), velAt(p.host, at));
-    pushPair(p.thing, p.host, limit(solve3((x) => add(yieldAt(p.thing, at, x), yieldAt(p.host, at, x)), sub(mul(off, k.pull), mul(v, k.drag))), 30 * h), at);
-    twistPair(p.thing, p.host, limit(solve3((x) => add(invInertia(p.thing, x), invInertia(p.host, x)), sub(mul(turn, k.pull), mul(sub(p.thing.body.angvel(), p.host.body.angvel()), k.drag))), 8 * h));
+    pushPair(p.thing, p.host, limit(solve3((x) => add(yieldAt(p.thing, at, x), yieldAt(p.host, at, x)), sub(mul(off, k.pull), mul(v, k.drag))), most * h), at);
+    twistPair(p.thing, p.host, limit(solve3((x) => add(invInertia(p.thing, x), invInertia(p.host, x)), sub(mul(turn, k.pull), mul(sub(p.thing.body.angvel(), p.host.body.angvel()), k.drag))), twist * h));
   }
 }
 
@@ -108,7 +115,7 @@ export function pushWrench(a: Astronaut, space: Space, h: number, events: SimEve
   const before = bolt.angle;
   bolt.angle = clamp(bolt.angle + (tighten ? 1 : -1) * rate * h, 0, TURNS);
   const say = (note: string) => events.push({ type: "bolt", who: a.index, at, strength: 0.5, note });
-  if (bolt.angle === TURNS && before < TURNS) say(p.bolts.every((b) => b.angle >= TURNS) ? "Panel secured" : "Tight");
+  if (bolt.angle === TURNS && before < TURNS) say(p.bolts.every((b) => b.angle >= TURNS) ? "All bolts tight" : "Tight");
   if (bolt.angle === 0 && before > 0) {
     if (p.bolts.some((b) => b.angle > 0)) return say("Bolt loose");
     if (p.joint) {
@@ -116,7 +123,7 @@ export function pushWrench(a: Astronaut, space: Space, h: number, events: SimEve
       const pop = mul(boltAxis(bolt), p.thing.mass * 0.25); // it springs open a little
       pushPair(p.thing, p.host, pop, posOf(p.thing));
     }
-    say("The panel is free");
+    say("It is free");
   }
   if (tighten && !p.joint && bolt.angle > TURNS * 0.15) fasten(space, p);
 }

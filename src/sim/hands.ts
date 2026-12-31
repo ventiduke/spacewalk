@@ -1,7 +1,7 @@
 // Hands: an open hand travels to something, takes hold, and from then on the arm pulls and pushes with limited force.
 // Nothing here sets a speed or a place directly. The arm only pushes, on both ends equally.
 import {
-  CARRY_LIMIT, isHanging, lookDir, shoulder, unit,
+  CARRY_LIMIT, graspable, isHanging, lookDir, shoulder, unit,
   type Astronaut, type Hand, type Input, type SimEvent,
 } from "./crew";
 import {
@@ -10,7 +10,7 @@ import {
 import { wrenchHand } from "./bolts";
 import { planted } from "./boots";
 import { linePoints, pathLength, pointOnLine, solveLine, type Line } from "./lines";
-import { comOf, invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Part, type Space, type Thing } from "./space";
+import { comOf, invInertia, posOf, pushPair, rotOf, spring, toLocal, toWorld, twistPair, velAt, yieldAt, type Hit, type Part, type RAPIER, type Space, type Thing } from "./space";
 import { TUNING } from "./tuning";
 
 const HAND_SPEED = 9; // metres a second, how fast an open hand travels
@@ -35,7 +35,7 @@ export function moveHands(a: Astronaut, input: Input, space: Space, dt: number, 
     if (!closed) {
       if (h.state === "gripped" && h.carry && input.moveZ > 0) toss(a, h, events);
       release(h);
-      h.needsRelease = false;
+      h.needsRelease = h.told = false;
     } else if (h.rope) {
       if (h.rope.line !== a.tether) { release(h); h.needsRelease = true; } else { h.rel = sub(ropeHand(a, h), p); continue; }
     } else if (h.state === "gripped") {
@@ -49,6 +49,11 @@ export function moveHands(a: Astronaut, input: Input, space: Space, dt: number, 
       if (h.goal && dist(toWorld(h.goal.thing, h.goal.local), s) > reachOf()) h.goal = null;
       if (!h.goal) { const hit = findGrip(a, h, space); if (hit) h.goal = { thing: hit.thing, local: toLocal(hit.thing, hit.point) }; }
       if (!h.goal && ropeSpot(a, h)) { if (reachRope(a, h, dt)) events.push({ type: "catch", who: a.index, at: add(p, h.rel), strength: 0.1 }); continue; }
+      const wall = a.aim.hit;
+      if (!h.goal && !h.told && wall && dist(wall.point, s) < reachOf() && !graspable(wall.thing, wall.part)) {
+        h.told = true;
+        events.push({ type: "miss", who: a.index, at: wall.point, strength: 0, note: "Too smooth to hold. Look for a rail, a rung or a tube" });
+      }
     } else h.state = "free";
 
     // The open hand travels. It needs a moment to get there, so grabbing has a rhythm.
@@ -161,11 +166,17 @@ export function findGrip(a: Astronaut, h: Hand, space: Space): Hit | null {
   const s = toWorld(a.thing, shoulder(h.side)), reach = reachOf();
   const other = a.hands[h.side < 0 ? 1 : 0];
   const taken = other.state === "gripped" && other.thing ? toWorld(other.thing, other.local) : null;
-  const free = (t: Thing, p: Part) => t.owner !== a.index && !(other.carry && other.thing === t && t.mass < 5) && !p.ghost;
+  const free = (t: Thing, p: Part) => t.owner !== a.index && !(other.carry && other.thing === t) && graspable(t, p);
   const easy = (t: Thing, p: Part) => free(t, p) && (!!p.handhold || t.mass < CARRY_LIMIT);
   // Small loose things are only picked up when you look at them, or when there is nothing solid to hold.
   const solid = (t: Thing, p: Part) => free(t, p) && t.mass >= CARRY_LIMIT, rail = (t: Thing, p: Part) => solid(t, p) && !!p.handhold;
-  const ok = (hit: Hit | null) => (hit && dist(hit.point, s) <= reach && !(taken && dist(hit.point, taken) < 0.12) ? hit : null);
+  // Not through a wall, a box or a walkway either.
+  const covered = (at: Vec) => {
+    const to = sub(at, s), far = len(to);
+    return far > 0.15 && !!space.world.castRay({ origin: s, dir: mul(to, 1 / far) } as RAPIER.Ray, far - 0.08, true, undefined, undefined, undefined, undefined,
+      (c) => { const o = space.ownerOf(c); return o.part.shape === "box" && o.thing.mass >= CARRY_LIMIT; });
+  };
+  const ok = (hit: Hit | null) => (hit && dist(hit.point, s) <= reach && !(taken && dist(hit.point, taken) < 0.12) && !covered(hit.point) ? hit : null);
 
   const steering = len(a.intent) > 0.1;
   if (!steering && !a.aim.hit) { // a near miss with the crosshair still counts for small things

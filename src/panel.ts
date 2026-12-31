@@ -47,6 +47,8 @@ export function createPanel(view: { shake: boolean; sensitivity: number; fov: nu
   add(line, "hookMass", "Hook weight (kg)", 0.2, 15, 0.1);
   add(line, "hookSpeed", "Hook speed (m/s)", 5, 60, 1);
   add(line, "hookRange", "Line length (m)", 5, 30, 1);
+  add(line, "hookCharges", "Gun charges (after R)", 0, 20, 1);
+  add(line, "hookMagnet", "Hook magnet (m)", 0, 2, 0.05);
   add(line, "tetherRange", "Clip by hand (m)", 1, 15, 0.1);
   add(line, "tetherStiffness", "Tether stiffness", 4, 40, 1);
   add(line, "tetherDamping", "Tether damping", 0, 1.5, 0.05);

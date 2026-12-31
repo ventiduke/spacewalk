@@ -16,7 +16,9 @@ export interface Part {
   pos: Vec;
   rot: Quat;
   look: string; // the material the drawing code should use
-  handhold?: boolean; // rails and rungs: hands find these more easily
+  handhold?: boolean; // rails and rungs, yellow or orange: hands find these more easily
+  bar?: boolean; // a tube of a truss: thin enough for a hand to close around, but found after the rails
+  clip?: boolean; // painted yellow: tethers and the grapple hook hold here
   ghost?: boolean; // drawn, but nothing collides with it
   steel?: boolean; // flat metal that magnetic boots hold on to
   unseen?: boolean; // solid, but not drawn: something finer is drawn in its place

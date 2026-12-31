@@ -9,7 +9,7 @@ import { DEFAULTS, TUNING } from "../src/sim/tuning";
 export const setup = () => beforeAll(async () => { await initPhysics(); Object.assign(TUNING, DEFAULTS, { stationKeeping: 0, faultSize: 0 }); });
 
 export const box = (sim: Sim, mass: number, pos: Vec, size = 1, vel = v3()): Thing =>
-  sim.space.add({ name: `${mass} kg`, mass, pos, vel, parts: [part("box", v3(size, size, size), v3(), "test")] });
+  sim.space.add({ name: `${mass} kg`, mass, pos, vel, parts: [part("box", v3(size, size, size), v3(), "test", { bar: true, clip: true })] }); // rough all over: hands and lines hold anywhere
 
 export const press = (more: Partial<Input>): Input => ({ ...idle(), ...more });
 export const run = (sim: Sim, ticks: number, input: Input | ((t: number) => Input), each?: (t: number) => void) => {

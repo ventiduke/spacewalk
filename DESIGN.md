@@ -6,7 +6,7 @@ A physics sandbox for a future multiplayer game: coworkers on a spacewalk, repai
 
 **Core rule:** everything you do pushes you back. Every force goes to both bodies, equal and opposite. The station too: it is a loose body of 60 tonnes, not a fixed one.
 
-**Not now:** multiplayer, levels, objectives, scoring, air supply, final art.
+**Not now:** multiplayer, levels, scoring, air supply, final art. One basic objective was asked for after the fourth playtest.
 
 ## Steps
 
@@ -28,7 +28,7 @@ Change any of these if they do not feel good.
 
 - **Limbs only push.** Hands and legs never set a speed or a place. They push with limited force, and the same push goes to what they hold.
 - **Hands** need a moment to travel. Holding the button draws you in to a bent arm. A direction key makes the free hand reach that way and the holding arm haul you that way, so climbing is one key and two alternating buttons. Part of every pull swings the body.
-- **Everything can be grabbed.** Rails come first, then other structure. Small loose things only when you look at them.
+- **Everything can be grabbed.** Changed after the fourth playtest, see below. Rails come first, then other structure. Small loose things only when you look at them.
 - **The jump comes from the feet.** Holding the key hooks the boots onto something close, crouches and swings the body in line with the crosshair, which takes about a second. Letting go pushes from the feet through the body, over half a metre. Let go early and you leave crooked. Flat surfaces only allow about 55 degrees from straight off. In flight, holding the key swings the legs towards what is ahead, to land on.
 - **The camera is steady** while the body tumbles. V still gives the helmet view.
 - **Grapple gun:** the hook weighs 1.6 kg and leaves at 20 m/s, so firing costs you about 0.3 m/s and some spin. It also hits what it lands on. The line is on the harness, so the gun can be put away and both hands used.
@@ -68,3 +68,14 @@ The user said: looking good; the boots should only work on flat metal; keeping a
 - **Surges** are every third shove, after 2.6 seconds of flashing lamps. The station moves about 4 m. It takes two hands, or planted boots. With one hand you slip, but you can catch the rail again if you are quick. The strap still catches you.
 - All parts of the station move alike, so the gaps stay. Shoves lean back towards the start, so loose things are not lost for good.
 - **The one rule that is not pure physics:** a single hand holds at most 330 N during a shove. Catching and climbing are not affected.
+
+## Fourth playtest: balance, and a job
+
+The user said: too many hand holds and tether points; tether points should be few and clearly marked, like the yellow rails; few hand holds on flat surfaces; the grapple gun should have a few charges or fewer places to hold; and there should be a basic objective, such as moving something and then fixing something with the wrench.
+
+- **One colour, one meaning.** Yellow holds hands and lines. Orange, and the tubes of a truss, hold hands only. Everything flat holds nothing, but feet can still push off it.
+- **Fewer of both.** Truss A has three rails with gaps between them, instead of one long one and a dozen around the module. Most handles on boxes are gone. Tether points are striped plates: four on truss A, three on truss B, six on the big station.
+- **Grapple gun: three charges and fewer places.** The hook holds on yellow and on small things, and bounces off the rest. Its magnet forgives half a metre. Green boxes reload it.
+- **The job explains the shoves.** The part that ends them is 14 m away, weighs 40 kg and takes one hand, so the other hand has to do all the holding.
+- **The frame helps.** It takes the unit out of your hand within 0.9 m, whichever way it is turned. Lining it up by hand was not the fun part.
+- **Tested by a player made of code** that uses only a person's inputs. It needs about 45 seconds, and it knows exactly where to go.

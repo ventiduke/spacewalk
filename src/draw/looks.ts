@@ -117,6 +117,26 @@ export const LOOKS: Record<string, THREE.MeshStandardMaterial> = {
     for (const x of [0.12, 0.88]) for (let i = 0; i < 4; i++) s.rect(x - 0.05, 0.34 + i * 0.06, 0.1, 0.02, "#3a3e44", -0.7, 0.008);
     return s;
   })(), { bump: 2, dirt: worn(0.24), rough: chipped(0.45) }),
+  anchor: made((() => { // tether point: black and yellow stripes around a plain middle
+    const s = new Surface(256, 256, "#e3a81f");
+    for (let i = -8; i < 9; i++) { const x = i * 0.18; s.fill([[x, 1], [x + 0.09, 1], [x + 1.09, 0], [x + 1, 0]], "#17181a"); }
+    s.rect(0.17, 0.17, 0.66, 0.66, "#e3a81f", 0.35, 0.03);
+    return s;
+  })(), { bump: 1.4, dirt: worn(0.14), rough: chipped(0.42) }),
+  beacon: flat("#ffcf6a", 0.4, 0, { emissive: "#ffb020", emissiveIntensity: 2.4 }),
+  unit: made((() => {
+    const s = new Surface(512, 512, "#1d5f86");
+    s.path([[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]], 0.018, "#134360", 0.6, true);
+    s.text("CTRL", 0.5, 0.4, 0.24, "#f2f3ee"); s.text("THRUSTER A2", 0.5, 0.6, 0.09, "#f2f3ee"); s.text("40 kg", 0.5, 0.78, 0.1, "#ffd27a", 700);
+    return s;
+  })(), { bump: 1.8, dirt: worn(0.14), rough: chipped(0.36) }),
+  dock: made((() => { // the frame the unit goes into, and the rack it comes from
+    const s = new Surface(512, 512, "#34393f");
+    s.path([[0.09, 0.09], [0.91, 0.09], [0.91, 0.91], [0.09, 0.91]], 0.022, "#5cc8ff", 0.4, true);
+    for (const x of [0.2, 0.8]) for (const y of [0.2, 0.8]) s.dot(x, y, 0.028, "#0e1012", -0.9);
+    s.text("CTRL UNIT", 0.5, 0.45, 0.09, "#9fdcff"); s.text("40 kg", 0.5, 0.58, 0.06, "#9fdcff");
+    return s;
+  })(), { bump: 1.6, dirt: worn(0.2), rough: chipped(0.45), metal: () => 0.3 }),
   supply: made((() => {
     const s = new Surface(512, 512, "#2f7a4c");
     s.path([[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]], 0.02, "#235c39", 0.6, true);

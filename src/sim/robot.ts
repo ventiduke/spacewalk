@@ -28,14 +28,15 @@ export function addRobotArm(space: Space, base: Thing, root: Vec, tip: Vec): Rob
     part("cylinder", v3(0.17 - i * 0.02, l - 0.7), v3(), "shell"),
     part("cylinder", v3(0.24 - i * 0.02, 0.42), v3(0, -l / 2 + 0.12, 0), "casing"), part("cylinder", v3(0.22 - i * 0.02, 0.36), v3(0, l / 2 - 0.2, 0), "casing"),
     part("cylinder", v3(0.26 - i * 0.02, 0.62), v3(0, -l / 2, 0), "band", { ...flat, ghost: true }),
-    ...[-0.9, 0.9].map((y) => part("cylinder", v3(0.185 - i * 0.02, 0.09), v3(0, y, 0), "ladder", { ghost: true })),
-    part("capsule", v3(0.028, 1.1), v3(0, 0, 0.31), "rail", { handhold: true }), ...[-0.5, 0.5].map((y) => part("cylinder", v3(0.02, 0.18), v3(0, y, 0.23), "strut", { rot: axisAngle(v3(1), Math.PI / 2) })),
+    ...[-0.9, 0.9].map((y) => part("cylinder", v3(0.185 - i * 0.02, 0.09), v3(0, y, 0), "dark", { ghost: true })),
+    part("capsule", v3(0.028, 1.1), v3(0, 0, 0.31), "ladder", { handhold: true }), ...[-0.5, 0.5].map((y) => part("cylinder", v3(0.02, 0.18), v3(0, y, 0.23), "strut", { rot: axisAngle(v3(1), Math.PI / 2) })),
     part("box", v3(0.22, 0.5, 0.12), v3(0, i ? 0.7 : -0.6, -0.2), "locker"),
   ])) as [Thing, Thing];
   const wrist = tipOf(poses[1], LINKS[1]), aim = fromBasis(v3(1), v3(0, 0, -1), v3(0, 1, 0)); // pointing along -Z
   const hand = link("Robot hand", 95, mad(wrist, rotate(aim, v3(0, 1, 0)), 0.3), aim, [
     part("cylinder", v3(0.17, 0.4), v3(0, 0, 0), "casing"), part("cylinder", v3(0.21, 0.12), v3(0, 0.24, 0), "gunmetal"), part("sphere", v3(0.2), v3(0, -0.28, 0), "band", { ghost: true }),
     part("box", v3(0.12, 0.14, 0.12), v3(0, 0.12, 0.22), "dark", { ghost: true }), part("cylinder", v3(0.04, 0.03), v3(0, 0.2, 0.22), "glass", { ghost: true }),
+    ...[-1, 1].map((s) => part("capsule", v3(0.024, 0.24), v3(s * 0.27, -0.02, 0), "ladder", { handhold: true })), part("box", v3(0.54, 0.05, 0.05), v3(0, -0.1, 0), "strut", { ghost: true }),
   ]);
   const join = (p: Thing, from: Vec, c: Thing, to: Vec) => {
     const j = space.world.createImpulseJoint(RAPIER.JointData.spherical(from, to), p.body, c.body, true);

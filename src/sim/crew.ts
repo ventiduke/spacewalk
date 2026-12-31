@@ -39,6 +39,7 @@ export interface Hand {
   relPrev: Vec; // the same one tick ago, for smooth drawing
   needsRelease: boolean; // open the hand before it can grip again
   stun: number;
+  told: boolean; // already said that there is nothing to hold here
   slip: number; // 0 to 1: how far the fingers have slipped while the station is being shoved
   loose: number; // 1: just caught something fast, the arm is limp and you swing. Goes back to 0
   force: Vec; // for the debug view, newtons on the astronaut
@@ -88,7 +89,7 @@ export interface Astronaut {
   launch: Vec | null; // where the body lines itself up to be pushed
   shove: { speed: number; time: number } | null; // the legs are pushing right now
   tuck: { kind: Thing["kind"]; time: number } | null; // just kicked off: slips past what was kicked
-  gun: { out: boolean; hook: Hook | null };
+  gun: { out: boolean; hook: Hook | null; charges: number };
   jet: Jet;
   boots: Boots;
   wrench: { out: boolean; bolt: Bolt | null; drive: number; slipped: boolean }; // drive: 1 tightens, -1 loosens
@@ -100,7 +101,7 @@ export interface Astronaut {
 }
 
 export type SimEvent = {
-  type: "catch" | "tear" | "kick" | "clip" | "unclip" | "miss" | "bonk" | "throw" | "fire" | "hook" | "jet" | "step" | "bolt" | "alarm" | "shove"; who: number; // -1: nobody, the station itself
+  type: "catch" | "tear" | "kick" | "clip" | "unclip" | "miss" | "bonk" | "throw" | "fire" | "hook" | "jet" | "step" | "bolt" | "alarm" | "shove" | "job"; who: number; // -1: nobody, the station itself
   at: Vec; strength: number; note?: string;
 };
 
@@ -115,6 +116,13 @@ export const BODY_MASS = 120;
 export const FORWARD = v3(0, 0, -1);
 export const UP = v3(0, 1, 0);
 export const CARRY_LIMIT = 60; // kg: lighter things are carried, heavier ones are hung on to
+
+/** Loose things are small enough to take hold of anywhere, and so is a person. A cover that is screwed on counts as wall. */
+const small = (t: Thing) => t.owner >= 0 || (t.mass < CARRY_LIMIT && !t.boltedTo);
+/** A hand needs something to close around: a rail, a rung or a tube. Walls, boxes and hulls are too smooth. */
+export const graspable = (t: Thing, p: Part): boolean => !p.ghost && (!!p.handhold || !!p.bar || small(t));
+/** Tethers and the hook hold on to yellow, and to anything small. */
+export const takesLine = (t: Thing, p: Part): boolean => !p.ghost && (!!p.clip || small(t));
 
 export const lookDir = (a: Astronaut): Vec => rotate(a.view, FORWARD);
 export const eyeOf = (a: Astronaut): Vec => toWorld(a.thing, EYE);
@@ -141,7 +149,7 @@ export function cameraPull(a: Astronaut, space: Space, body: Vec, view: Quat): n
 export function findAim(a: Astronaut, space: Space): { point: Vec; hit: Hit | null } {
   const dir = lookDir(a), body = posOf(a.thing);
   const from = a.first ? eyeOf(a) : add(body, rotate(a.view, v3(CAMERA.side, CAMERA.up, -0.1)));
-  const hit = space.sweep(from, dir, 0.05, 45, (t) => t.owner !== a.index);
+  const hit = space.sweep(from, dir, 0.05, 45, (t) => t.owner !== a.index && !a.hands.some((h) => h.carry && h.thing === t)); // past what I carry
   return { hit, point: hit ? hit.point : mad(from, dir, 45) };
 }
 

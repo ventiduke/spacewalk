@@ -6,6 +6,8 @@ import { dist, len, sub, type Vec } from "./sim/math";
 import type { Sim } from "./sim/sim";
 import { posOf, toLocal, toWorld, velAt, type Hit, type Thing } from "./sim/space";
 import { clawOf } from "./sim/robot";
+import { hookSpot } from "./sim/gun";
+import { clock, type Stage } from "./sim/job";
 import { TUNING } from "./sim/tuning";
 
 const el = (id: string) => document.getElementById(id)!;
@@ -18,6 +20,7 @@ export class Hud {
   private cells = new Map<string, HTMLElement>();
   /** What each open hand would grab now, for the markers in the scene. */
   reach: (Hand["goal"])[] = [null, null];
+  private job = el("job"); private steps = [...this.job.querySelectorAll("li")]; private jobTime = el("time");
   private wait = 0; private noteLeft = 0; private flashNow = 0;
 
   note(text: string, alarm = false) {
@@ -62,7 +65,11 @@ export class Hud {
         const bolt = a.wrench.bolt ?? findBolt(a, sim.space);
         if (bolt) this.reach[i] = { thing: bolt.panel.thing, local: bolt.local };
         look = a.wrench.bolt ? "held" : bolt ? "clean" : "";
-      } else if (i === 1 && a.gun.out) look = a.tether ? "held" : a.gun.hook ? "stun" : "gun";
+      } else if (i === 1 && a.gun.out) {
+        const spot = !a.tether && !a.gun.hook && a.gun.charges > 0 ? hookSpot(a, sim.space) : null;
+        if (spot) this.reach[i] = { thing: spot.thing, local: toLocal(spot.thing, spot.point) };
+        look = a.tether ? "held" : a.gun.hook || a.gun.charges < 1 ? "stun" : spot ? "clean" : "gun";
+      }
       else if (h.stun > 0) look = "stun";
       else if (h.state === "gripped") look = h.stretch > TUNING.tearStretch * 0.5 ? "held strain" : "held";
       else {
@@ -84,11 +91,21 @@ export class Hud {
 
     this.row("Jet gas", `${Math.round(a.jet.fuel * 100)}%${a.jet.filling ? ", filling" : ""}`);
 
+    this.row("Gun charges", `${a.gun.charges} of ${Math.round(TUNING.hookCharges)}`);
+
+    if (sim.job) {
+      const order: Stage[] = ["fetch", "carry", "bolt", "done"], now = order.indexOf(sim.job.stage);
+      this.steps.forEach((s, i) => { s.className = i < now ? "past" : i === now ? "now" : ""; });
+      this.steps[2].textContent = `Tighten its 4 bolts with the wrench (2, right button, D): ${sim.job.tight} of 4`;
+      this.job.className = now === 3 ? "done" : "";
+      this.jobTime.textContent = now === 3 ? `Done in ${clock(sim.job.time)}. The thruster is quiet` : clock(sim.job.time);
+    }
+
     const text: string[] = [];
     if (a.arm) text.push("Robot arm: W A S D, Q and E move the hand, the mouse points it", `Right button ${a.arm.closed ? "opens" : "closes"} the claw, wheel turns it, V changes the view, 4 leaves`, `Motors ${Math.round(Math.min(1, a.arm.load) * 100)}%${a.arm.held ? `, holding ${a.arm.held.thing.name}, ${kg(a.arm.held.thing.mass)}` : ""}`);
     if (a.wrench.out) { const b = a.wrench.bolt; text.push(b ? `Wrench: A loosens, D tightens. Bolt ${Math.round((b.angle / TURNS) * 100)}% tight` : "Wrench: hold the right button at a bolt"); }
     if (a.boots.on) text.push(planted(a) ? "Grav boots: W A S D walks, Space jumps off" : "Grav boots: on, but no flat metal under them. Look for tread plates");
-    if (a.gun.out) text.push(a.tether ? "Grapple gun: right button lets go of the line" : a.gun.hook ? "Grapple gun: hook on its way" : "Grapple gun: right button fires");
+    if (a.gun.out) text.push(a.tether ? "Grapple gun: right button lets go of the line" : a.gun.hook ? "Grapple gun: hook on its way" : a.gun.charges < 1 ? "Grapple gun: empty. A green box reloads it" : `Grapple gun: right button fires, ${a.gun.charges} left. The hook holds on yellow and on small things`);
     if (a.tether) text.push(`Tether to ${a.tether.b.thing.name}: ${a.tether.length.toFixed(1)} m${a.tether.tension > 20 ? `, pulling ${Math.round(a.tether.tension / 10) * 10} N` : ", slack"}`);
     if (a.strap) text.push(`Strap on ${a.strap.b.thing.name}`);
     const far = len(posOf(me));

@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import { idle } from "../src/sim/astronaut";
-import { len, sub, v3, type Vec } from "../src/sim/math";
+import { axisAngle, len, sub, v3, type Vec } from "../src/sim/math";
 import { createYard } from "../src/sim/level";
 import { Sim } from "../src/sim/sim";
-import { part } from "../src/sim/space";
+import { part, type Part } from "../src/sim/space";
 import { box, held, press, ready, run, setup, speed } from "./helpers";
 
 setup();
@@ -105,12 +105,28 @@ test("a body's own turning is too weak to stop a bad spin quickly", () => {
   expect(after).toBeLessThan(5);
 });
 
-test("anything can be gripped, even bare hull", () => {
-  const sim = new Sim(), a = sim.addAstronaut("a", v3());
-  box(sim, 5000, v3(0, 0, -2.2), 3);
+/** A wall in front of me, with something on it, both hands closed. */
+function wall(extra: Part[]) {
+  const sim = new Sim(), a = sim.addAstronaut("a", v3()), said: string[] = [];
+  sim.space.add({ name: "wall", kind: "station", mass: 60000, pos: v3(0, 0.3, -0.75), parts: [part("box", v3(4, 4, 0.4), v3(0, 0, -0.2), "module"), ...extra] });
   ready(sim);
-  run(sim, 30, press({ grip: [true, true] }));
-  expect(a.hands.every((h) => h.state === "gripped")).toBe(true);
+  run(sim, 60, press({ grip: [true, true] }), () => { said.push(...sim.events.flatMap((e) => e.note ?? [])); });
+  return { a, said };
+}
+test("a bare wall is too smooth to hold, and it says so once for each hand", () => {
+  const { a, said } = wall([]);
+  expect(held(a)).toBe(false);
+  expect(said.filter((s) => s.startsWith("Too smooth")).length).toBe(2);
+});
+test("a rail on that wall can be held, a thin brace or a box cannot", () => {
+  const along = axisAngle(v3(0, 0, 1), Math.PI / 2);
+  expect(held(wall([part("capsule", v3(0.035, 1.5), v3(0, 0, 0.12), "rail", { rot: along, handhold: true })]).a)).toBe(true);
+  expect(held(wall([part("capsule", v3(0.05, 1.5), v3(0, 0, 0.12), "truss", { rot: along, bar: true })]).a)).toBe(true);
+  expect(held(wall([part("capsule", v3(0.025, 1.5), v3(0, 0, 0.12), "strut", { rot: along })]).a)).toBe(false);
+  expect(held(wall([part("box", v3(0.5, 0.4, 0.2), v3(0, 0, 0.1), "locker")]).a)).toBe(false);
+});
+test("hands do not reach through a wall to a rail behind it", () => {
+  expect(held(wall([part("capsule", v3(0.035, 1.5), v3(0, 0, -0.46), "rail", { rot: axisAngle(v3(0, 0, 1), Math.PI / 2), handhold: true })]).a)).toBe(false);
 });
 
 test("letting go of a toolbox while pressing forward throws it, and throws you back", () => {

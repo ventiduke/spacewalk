@@ -1,8 +1,10 @@
 // The grapple gun fires a real weight: it pushes back, spins you a little, and hits what it lands on.
 import { expect, test } from "vitest";
 import { idle, type Astronaut } from "../src/sim/astronaut";
-import { add, dist, len, mul, v3 } from "../src/sim/math";
+import { add, axisAngle, dist, len, mul, v3 } from "../src/sim/math";
+import { hookSpot } from "../src/sim/gun";
 import { Sim } from "../src/sim/sim";
+import { part, type Part } from "../src/sim/space";
 import { TUNING } from "../src/sim/tuning";
 import { box, change, linear, press, ready, run, setup, speed } from "./helpers";
 
@@ -65,4 +67,29 @@ test("a miss runs out of line and comes back", () => {
   expect(a.gun.hook).toBeNull();
   expect(a.tether).toBeNull();
   expect(speed(a.thing)).toBeLessThan(1);
+});
+
+/** A smooth wall 10 m away, perhaps with something on it. */
+function wall(extra: Part[] = []) {
+  const sim = new Sim(), a = sim.addAstronaut("a", v3());
+  sim.space.add({ name: "wall", kind: "station", mass: 60000, pos: v3(0.6, 0.7, -10), parts: [part("box", v3(6, 6, 0.4), v3(0, 0, -0.2), "module"), ...extra] });
+  ready(sim);
+  run(sim, 1, press({ gun: true })); run(sim, 30, idle());
+  return { sim, a, spot: hookSpot(a, sim.space) };
+}
+test("the hook bounces off a smooth wall, and holds near something yellow", () => {
+  const rail = part("capsule", v3(0.035, 2), v3(0, 0.35, 0.15), "rail", { rot: axisAngle(v3(0, 0, 1), Math.PI / 2), handhold: true, clip: true });
+  const bare = wall(), good = wall([rail]);
+  expect(bare.spot).toBeNull(); expect(good.spot?.part).toBe(rail);
+  for (const w of [bare, good]) { run(w.sim, 2, trigger); run(w.sim, 80, idle()); }
+  expect(bare.a.tether).toBeNull(); expect(good.a.tether).not.toBeNull();
+});
+test("three charges, then nothing until a green box fills it up", () => {
+  const { sim, a } = wall();
+  let fired = 0; const said: string[] = [];
+  for (let i = 0; i < 5; i++) { const on = () => { fired += sim.events.filter((e) => e.type === "fire").length; said.push(...sim.events.flatMap((e) => e.note ?? [])); }; run(sim, 2, trigger, on); run(sim, 120, idle(), on); }
+  expect(fired).toBe(3); expect(a.gun.charges).toBe(0); expect(said.some((s) => s.startsWith("No charges left"))).toBe(true);
+  sim.space.supplies.push({ thing: a.thing, local: v3(0, 0, 1) });
+  run(sim, 2, idle());
+  expect(a.gun.charges).toBe(3);
 });
