@@ -132,7 +132,7 @@ check("it hangs on your back", (await back())[0] === "Control unit"); await aimA
 await page.screenshot({ path: "shots/both-hands.png" }); await page.mouse.up({ button: "left" }); await page.mouse.up({ button: "right" }); await wait(100);
 await tap("c", 1000); check("C lets go of it", (await back())[0] === ""); await aimAt("Control unit", 0, 0.1, 0); await page.mouse.down({ button: "right" }); await wait(900);
 await page.mouse.up({ button: "right" }); check("and you can take it again", (await back())[0] === "Control unit");
-await page.evaluate(() => { const s = window.__game.sim, u = s.job.unit.body; u.setTranslation({ x: 5.6, y: 1.7, z: 0.4 }, true); u.setLinvel({ x: 0, y: 0, z: 0 }, true); }); await put(5.6, 1.9, -0.2); await wait(2200);
+await page.evaluate(() => { const s = window.__game.sim; for (const [b, z] of [[s.job.unit.body, 0.4], [s.astronauts[0].thing.body, -0.2]]) { b.setTranslation({ x: 5.6, y: 1.8, z }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); } }); await wait(2200); // both moved in one go, or the clip lets go
 j = await job(); check("the frame takes it", j.stage === "bolt" && j.goal.includes("Bolts"), j.goal);
 await page.evaluate(() => { for (const b of window.__game.sim.job.seat.bolts.slice(2)) b.angle = 16; }); // two are done already
 await put(6.1, 1.75, -0.4); await aimAt("Truss A", 5.9, 1.08, 0); await page.mouse.down({ button: "left" }); await wait(800); await aimAt("Control unit", -0.24, 0.02, -0.18); await tap("2");
