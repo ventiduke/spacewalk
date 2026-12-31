@@ -1,9 +1,5 @@
 // Input and drawing. All the rules are in src/sim.
 import * as THREE from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { CSM } from "three/addons/csm/CSM.js";
 import { DebugView } from "./draw/debug";
 import { Rope } from "./draw/ropes";
@@ -65,14 +61,7 @@ scene.environmentIntensity = 0.55;
 const lamp = new THREE.SpotLight("#e8f1ff", 26, 22, 0.52, 0.65, 1.8);
 scene.add(lamp, lamp.target); // on the helmet, just in front of the visor
 
-// The picture is made in full brightness first, so that the sun and its reflections can glow a little, as in a real camera.
-const film = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-{
-  sky.hang(scene);
-  film.addPass(new RenderPass(scene, camera));
-  film.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.55, 1.15));
-  film.addPass(new OutputPass());
-}
+sky.hang(scene);
 
 // Specks of dust close by. Without them you cannot tell in open space that you are moving.
 const DUST = 260, BOX = 14, specks = new THREE.BufferGeometry(), seed = createRng(3);
@@ -316,7 +305,8 @@ function draw(alpha: number, dt: number) {
   if (options.hud) hud.update(sim, dt);
   renderer.info.reset();
   sky.prepare(renderer, seconds);
-  film.render(dt);
+  renderer.clear();
+  renderer.render(scene, camera);
 }
 
 function drawLines(alpha: number, dt: number) {
@@ -387,8 +377,6 @@ function react() {
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
-  film.setPixelRatio(renderer.getPixelRatio());
-  film.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   sun.updateFrustums();
@@ -401,7 +389,7 @@ let sharp = Math.min(devicePixelRatio, 2), slow = 0, calm = 0;
 function keepSmooth(ms: number) {
   if (ms > 250) return; // the window was hidden
   slow = slow * 0.98 + (ms > 18.5 ? 0.02 : 0);
-  if (slow > 0.45 && ++calm > 60 && sharp > 0.7) { sharp = Math.max(0.7, sharp * 0.85); renderer.setPixelRatio(sharp); film.setPixelRatio(sharp); slow = calm = 0; }
+  if (slow > 0.45 && ++calm > 60 && sharp > 0.7) { sharp = Math.max(0.7, sharp * 0.85); renderer.setPixelRatio(sharp); slow = calm = 0; }
 }
 
 // The simulation always runs at 60 steps a second, however fast the screen is.

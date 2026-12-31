@@ -131,7 +131,7 @@ const fragment = /* glsl */ `
         colour += vec3(0.10, 0.20, 0.55) * exp(-up * 7.0) * light * 0.09;
       }
       float s = max(dot(d, sun), 0.0);
-      colour += vec3(1.0, 0.97, 0.92) * (smoothstep(0.99985, 0.99992, s) * 60.0 + pow(s, 5000.0) * 6.0 + pow(s, 400.0) * 0.5 + pow(s, 24.0) * 0.035);
+      colour += vec3(1.0, 0.97, 0.92) * (smoothstep(0.99985, 0.99992, s) * 60.0 + pow(s, 5000.0) * 6.0 + pow(s, 900.0) * 1.2 + pow(s, 220.0) * 0.4 + pow(s, 24.0) * 0.045);
     }
     gl_FragColor = vec4(colour, 1.0);
     #include <tonemapping_fragment>

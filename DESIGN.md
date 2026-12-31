@@ -55,5 +55,5 @@ The user said: it feels better; you should be able to grab the tether and pull y
 - **Wrench:** whatever turns the bolt turns you the other way, so hold on with the other hand or use the boots. A panel comes off when its bolts are out. Two panels in the yard, and one hides something.
 - **Robot arm:** 7 m long, on truss A. You steer the hand and the joints follow. It pushes at most 2,200 N, so 200 kg moves easily and 5 tonnes slowly, and truss A moves the other way. Your own body stays where it is, holding on to whatever it held.
 - **Earth:** clouds in towers and wisps with shadows, coasts, shallow water, mountains and sun glint. All calculated in the graphics card. It is drawn last, so hidden parts cost nothing.
-- **Light:** bright spots glow slightly, as in a camera.
+- **Light:** the glare around the sun is part of the sky. A camera glow over the whole picture was tried and taken out: it doubled the time per frame.
 - **Suit:** pads only on the outside of elbows and front of knees, and jet nozzles on the pack.
